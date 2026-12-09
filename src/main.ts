@@ -32,14 +32,6 @@ function element<T extends HTMLElement>(selector: string): T {
   return found;
 }
 
-function svgElement<T extends SVGElement>(selector: string): T {
-  const found = document.querySelector<T>(selector);
-  if (!found) {
-    throw new Error(`Missing SVG element: ${selector}`);
-  }
-  return found;
-}
-
 const app = element<HTMLElement>("#app");
 const gameCanvas = element<HTMLCanvasElement>("#game-canvas");
 const cameraVideo = element<HTMLVideoElement>("#camera-video");
@@ -55,9 +47,10 @@ const resultMessage = element<HTMLElement>("#result-message");
 const trackingStatus = element<HTMLElement>("#tracking-status");
 const handCount = element<HTMLElement>("#hand-count");
 const cameraDot = element<HTMLElement>("#camera-dot");
-const cameraStandby = element<HTMLElement>("#camera-standby");
-const lockProgress = svgElement<SVGCircleElement>("#lock-progress");
-const reticle = element<HTMLElement>("#reticle");
+const worldGuide = element<HTMLElement>("#world-guide");
+const lockMeterFill = element<HTMLElement>("#lock-meter-fill");
+const cameraOpacity = element<HTMLInputElement>("#camera-opacity");
+const cameraOpacityValue = element<HTMLOutputElement>("#camera-opacity-value");
 const playHintText = element<HTMLElement>("#play-hint-text");
 const pauseOverlay = element<HTMLElement>("#pause-overlay");
 const pauseTitle = element<HTMLElement>("#pause-title");
@@ -72,7 +65,10 @@ const cameraCard = element<HTMLElement>("#camera-card");
 
 const cameraService = new CameraService();
 const handTracker = new HandTracker();
-const gestureController = new GestureController();
+const gestureController = new GestureController({
+  controlWidth: 0.96,
+  controlHeight: 0.96,
+});
 const game = new SnakeGame();
 const renderer = new GameRenderer(gameCanvas);
 const audio = new AudioFeedback();
@@ -118,7 +114,7 @@ async function startTracking(): Promise<void> {
     trackingStatus.textContent = "正在加载本地手部模型";
     await handTracker.initialize();
     trackerReady = true;
-    cameraStandby.hidden = true;
+    app.dataset.cameraReady = "true";
     cameraDot.classList.add("is-live");
     startButton.textContent = "手势追踪已就绪";
     trackingStatus.textContent = "将一只手伸入画面中央";
@@ -157,7 +153,7 @@ function showCameraError(error: unknown): void {
   }
   errorBanner.hidden = false;
   trackingStatus.textContent = "摄像头未就绪";
-  cameraStandby.hidden = false;
+  app.dataset.cameraReady = "false";
 }
 
 function fingerTip(hand: TrackedHand | undefined): Point | null {
@@ -361,9 +357,8 @@ function updateGestureUi(frame: GestureFrame, now: number): void {
   handCanvas.dataset.locked = String(frame.controlHandId !== null);
   cameraCard.dataset.locked = String(frame.controlHandId !== null);
   cameraCard.dataset.secondHand = String(frame.hasSecondHand);
-  reticle.dataset.phase = frame.phase;
-  reticle.style.setProperty("--lock-progress", String(frame.progress));
-  lockProgress.style.strokeDashoffset = String(100 - frame.progress * 100);
+  worldGuide.dataset.phase = frame.phase;
+  lockMeterFill.style.transform = `scaleX(${frame.progress})`;
 
   let hint = "将手掌停在中央圆圈内";
   if (!trackerReady) {
@@ -439,6 +434,26 @@ function readBestScore(): number {
   }
 }
 
+function setCameraOpacity(percent: number): void {
+  const value = Math.max(0, Math.min(85, Math.round(percent / 5) * 5));
+  app.style.setProperty("--camera-opacity", String(value / 100));
+  cameraOpacity.value = String(value);
+  cameraOpacityValue.textContent = `${value}%`;
+  try {
+    localStorage.setItem("gesture-snake-camera-opacity", String(value));
+  } catch {
+    // Local storage may be unavailable in private browsing.
+  }
+}
+
+function readCameraOpacity(): number {
+  try {
+    return Number(localStorage.getItem("gesture-snake-camera-opacity")) || 35;
+  } catch {
+    return 35;
+  }
+}
+
 function formatScore(score: number): string {
   return String(score).padStart(2, "0");
 }
@@ -489,6 +504,7 @@ function updateLoop(timestamp: number): void {
     handCanvas,
     latestHands,
     latestGesture.controlHandId,
+    cameraVideo,
   );
 
   if (state === "playing") {
@@ -550,6 +566,9 @@ function wireEvents(): void {
     resumeRoundWithKeyboard();
   });
   playAgainButton.addEventListener("click", playAgain);
+  cameraOpacity.addEventListener("input", () => {
+    setCameraOpacity(Number(cameraOpacity.value));
+  });
 
   window.addEventListener("resize", () => renderer.resize());
 
@@ -625,6 +644,7 @@ function wireEvents(): void {
 }
 
 bestValue.textContent = formatScore(bestScore);
+setCameraOpacity(readCameraOpacity());
 app.dataset.state = state;
 wireEvents();
 requestAnimationFrame(updateLoop);

@@ -192,6 +192,7 @@ export function drawHandOverlay(
   canvas: HTMLCanvasElement,
   hands: TrackedHand[],
   controlHandId: number | null,
+  video: HTMLVideoElement,
 ): void {
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio, 2);
@@ -210,13 +211,29 @@ export function drawHandOverlay(
 
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
   context.clearRect(0, 0, rect.width, rect.height);
+  const videoWidth = video.videoWidth || 640;
+  const videoHeight = video.videoHeight || 480;
+  const videoAspect = videoWidth / videoHeight;
+  const canvasAspect = rect.width / rect.height;
+  let drawWidth: number;
+  let drawHeight: number;
+
+  if (canvasAspect > videoAspect) {
+    drawWidth = rect.width;
+    drawHeight = drawWidth / videoAspect;
+  } else {
+    drawHeight = rect.height;
+    drawWidth = drawHeight * videoAspect;
+  }
+  const offsetX = (rect.width - drawWidth) / 2;
+  const offsetY = (rect.height - drawHeight) / 2;
 
   for (const hand of hands) {
     const isControl = hand.id === controlHandId;
     const color = isControl ? "#c8ff4d" : "rgba(210, 230, 225, 0.42)";
     const point = (index: number) => ({
-      x: rect.width - hand.landmarks[index].x * rect.width,
-      y: hand.landmarks[index].y * rect.height,
+      x: offsetX + (1 - hand.landmarks[index].x) * drawWidth,
+      y: offsetY + hand.landmarks[index].y * drawHeight,
     });
 
     context.strokeStyle = color;
