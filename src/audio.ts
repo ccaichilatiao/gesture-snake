@@ -16,16 +16,6 @@ export class AudioFeedback {
     }
   }
 
-  turn(direction: "up" | "down" | "left" | "right"): void {
-    const frequencies = {
-      up: 520,
-      right: 620,
-      down: 440,
-      left: 560,
-    };
-    this.playTone(frequencies[direction], 0.045, "sine", 0.035, 60);
-  }
-
   eat(): void {
     this.playTone(660, 0.08, "sine", 0.06, 260);
   }

@@ -4,11 +4,13 @@ import { CameraService } from "./camera";
 import { SnakeGame } from "./game";
 import { GestureController } from "./gesture-controller";
 import { drawHandOverlay, HandTracker } from "./hand-tracker";
+import { fingerTipToBoard } from "./pointer-mapper";
 import { GameRenderer } from "./renderer";
 import type {
   Direction,
   GameEvent,
   GestureFrame,
+  Point,
   TrackedHand,
 } from "./types";
 
@@ -58,7 +60,6 @@ const cameraStandby = element<HTMLElement>("#camera-standby");
 const lockProgress = svgElement<SVGCircleElement>("#lock-progress");
 const reticle = element<HTMLElement>("#reticle");
 const playHintText = element<HTMLElement>("#play-hint-text");
-const compass = element<HTMLElement>("#direction-compass");
 const pauseOverlay = element<HTMLElement>("#pause-overlay");
 const pauseTitle = element<HTMLElement>("#pause-title");
 const pauseCopy = element<HTMLElement>("#pause-copy");
@@ -85,8 +86,9 @@ let latestHands: TrackedHand[] = [];
 let latestGesture: GestureFrame = gestureController.update([], performance.now());
 let lastFrameAt = performance.now();
 let lastRenderedScore = -1;
-let lastDirectionAt = 0;
-let lastDirection: Direction | null = null;
+let smoothedFinger: Point | null = null;
+let keyboardPoint: Point = { x: 0.5, y: 0.5 };
+const pressedDirections = new Set<Direction>();
 let gameOverDeadline = 0;
 let toastTimer = 0;
 let smoothedFps = 60;
@@ -160,21 +162,63 @@ function showCameraError(error: unknown): void {
   cameraStandby.hidden = false;
 }
 
-function beginRound(mode: InputMode): void {
+function fingerTip(hand: TrackedHand | undefined): Point | null {
+  const tip = hand?.landmarks[8];
+  if (!tip) {
+    return null;
+  }
+  return fingerTipToBoard({ x: 1 - tip.x, y: tip.y });
+}
+
+function controlFingerTip(): Point | null {
+  if (latestGesture.controlHandId === null) {
+    return null;
+  }
+  return fingerTip(
+    latestHands.find(
+      (hand) => hand.id === latestGesture.controlHandId,
+    ),
+  );
+}
+
+function smoothFingerPoint(point: Point): Point {
+  if (
+    !smoothedFinger ||
+    Math.abs(point.x - smoothedFinger.x) > 0.4 ||
+    Math.abs(point.y - smoothedFinger.y) > 0.4
+  ) {
+    smoothedFinger = { ...point };
+    return point;
+  }
+
+  smoothedFinger = {
+    x: smoothedFinger.x + (point.x - smoothedFinger.x) * 0.52,
+    y: smoothedFinger.y + (point.y - smoothedFinger.y) * 0.52,
+  };
+  return smoothedFinger;
+}
+
+function beginRound(mode: InputMode, startPoint?: Point): void {
+  const point =
+    startPoint ??
+    (mode === "gesture"
+      ? (controlFingerTip() ?? { x: 0.5, y: 0.5 })
+      : keyboardPoint);
   game.reset();
-  game.start();
+  game.start(point);
   inputMode = mode;
+  if (mode === "keyboard") {
+    keyboardPoint = { ...point };
+  }
   pauseReason = null;
   pauseOverlay.hidden = true;
   gameOverOverlay.hidden = true;
   errorBanner.hidden = true;
-  lastDirection = null;
-  compass.dataset.direction = "";
   setState("playing");
   void audio.unlock().then(() => audio.start());
   showToast(
     mode === "gesture"
-      ? "控制手已锁定 · 用食指指方向"
+      ? "食指尖已连接 · 移动手指拖动蛇身"
       : "键盘控制已接管",
   );
 }
@@ -190,7 +234,7 @@ function pauseRound(reason: "gesture" | "manual"): void {
     reason === "gesture" ? "回到控制圈" : "游戏已暂停";
   pauseCopy.textContent =
     reason === "gesture"
-      ? "把手掌重新放到摄像头中央，稳定停留一秒后继续。也可以按方向键接管。"
+      ? "把食指尖重新放回摄像头中央，稳定停留一秒后继续。也可以按方向键接管。"
       : "按空格继续，或点击下方按钮切换到键盘控制。";
   pauseOverlay.hidden = false;
   audio.pause();
@@ -201,6 +245,8 @@ function resumeRoundWithKeyboard(): void {
     return;
   }
   inputMode = "keyboard";
+  keyboardPoint =
+    game.getSnapshot().trail.at(-1) ?? keyboardPoint;
   pauseReason = null;
   pauseOverlay.hidden = true;
   game.resume();
@@ -220,13 +266,14 @@ function finishRound(event: Extract<GameEvent, { type: "game-over" }>): void {
   resultMessage.textContent =
     event.score > 0
       ? "能量已记录。再试一次，让蛇更长。"
-      : "先试着把一只手放到画面中央，然后向上下左右移动。";
+      : "先把一只手放到画面中央，再用食指尖拖动蛇身。";
   audio.gameOver();
 }
 
 function resetToWaiting(): void {
   game.reset();
   gestureController.reset();
+  smoothedFinger = null;
   gameOverOverlay.hidden = false;
   pauseOverlay.hidden = true;
   pauseReason = null;
@@ -244,7 +291,7 @@ function resetToWaiting(): void {
 function playAgain(): void {
   gameOverOverlay.hidden = true;
   if (inputMode === "gesture" && latestGesture.phase === "active") {
-    beginRound("gesture");
+    beginRound("gesture", controlFingerTip() ?? undefined);
     return;
   }
   gestureController.reset();
@@ -253,25 +300,6 @@ function playAgain(): void {
     setState("waiting");
   } else {
     beginRound("keyboard");
-  }
-}
-
-function handleDirection(direction: Direction): void {
-  if (state === "gameover") {
-    return;
-  }
-  if (state !== "playing") {
-    if (state === "paused") {
-      resumeRoundWithKeyboard();
-    } else {
-      beginRound(inputMode);
-    }
-  }
-  if (game.requestDirection(direction)) {
-    lastDirection = direction;
-    lastDirectionAt = performance.now();
-    compass.dataset.direction = direction;
-    audio.turn(direction);
   }
 }
 
@@ -311,11 +339,9 @@ function updateGestureUi(frame: GestureFrame, now: number): void {
   } else if (frame.phase === "locking") {
     hint = `保持手掌 · ${Math.round(frame.progress * 100)}%`;
   } else if (frame.phase === "active") {
-    hint = frame.outsideControlZone
-      ? "把手掌移回中央控制圈"
-      : "伸出食指指向方向，蛇会跟着转弯";
+    hint = "食指尖就是蛇头 · 移动手指拖动蛇身";
   } else if (frame.phase === "suspended") {
-    hint = "手部暂时丢失 · 保持当前方向";
+    hint = "手部暂时丢失 · 蛇会停在当前位置";
   } else if (frame.phase === "relock") {
     hint = "游戏暂停 · 用一只手重新锁定";
   } else if (frame.handCount > 0) {
@@ -339,10 +365,7 @@ function updateGestureUi(frame: GestureFrame, now: number): void {
     trackingStatus.textContent = "等待手部进入画面";
   }
 
-  if (lastDirection && now - lastDirectionAt > 320) {
-    compass.dataset.direction = "";
-    lastDirection = null;
-  }
+  void now;
 }
 
 function updateScore(): void {
@@ -393,6 +416,45 @@ function showToast(message: string): void {
   }, 1_500);
 }
 
+function updateKeyboardPoint(deltaMs: number): void {
+  let directionX = 0;
+  let directionY = 0;
+  if (pressedDirections.has("left")) {
+    directionX -= 1;
+  }
+  if (pressedDirections.has("right")) {
+    directionX += 1;
+  }
+  if (pressedDirections.has("up")) {
+    directionY -= 1;
+  }
+  if (pressedDirections.has("down")) {
+    directionY += 1;
+  }
+
+  const magnitude = Math.hypot(directionX, directionY);
+  if (magnitude === 0) {
+    return;
+  }
+
+  const speed = 0.42;
+  keyboardPoint.x +=
+    (directionX / magnitude) * speed * (deltaMs / 1_000);
+  keyboardPoint.y +=
+    (directionY / magnitude) * speed * (deltaMs / 1_000);
+
+  if (keyboardPoint.x < 0) {
+    keyboardPoint.x += 1;
+  } else if (keyboardPoint.x > 1) {
+    keyboardPoint.x -= 1;
+  }
+  if (keyboardPoint.y < 0) {
+    keyboardPoint.y += 1;
+  } else if (keyboardPoint.y > 1) {
+    keyboardPoint.y -= 1;
+  }
+}
+
 function updateLoop(timestamp: number): void {
   const deltaMs = Math.min(50, timestamp - lastFrameAt);
   lastFrameAt = timestamp;
@@ -404,7 +466,7 @@ function updateLoop(timestamp: number): void {
     updateGestureUi(frame, timestamp);
 
     if (state === "waiting" && frame.phase === "active") {
-      beginRound("gesture");
+      beginRound("gesture", controlFingerTip() ?? undefined);
     } else if (
       state === "playing" &&
       inputMode === "gesture" &&
@@ -420,8 +482,6 @@ function updateLoop(timestamp: number): void {
       pauseReason = null;
       pauseOverlay.hidden = true;
       setState("playing");
-    } else if (state === "playing" && inputMode === "gesture" && frame.direction) {
-      handleDirection(frame.direction);
     }
   } else {
     latestHands = [];
@@ -435,7 +495,16 @@ function updateLoop(timestamp: number): void {
   );
 
   if (state === "playing") {
-    const events = game.update(deltaMs);
+    let events: GameEvent[] = [];
+    if (inputMode === "gesture") {
+      const tip = controlFingerTip();
+      if (tip) {
+        events = game.update(smoothFingerPoint(tip));
+      }
+    } else {
+      updateKeyboardPoint(deltaMs);
+      events = game.update(keyboardPoint);
+    }
     handleGameEvents(events, timestamp);
   }
 
@@ -489,6 +558,7 @@ function wireEvents(): void {
   });
 
   window.addEventListener("blur", () => {
+    pressedDirections.clear();
     if (state === "playing") {
       pauseRound("manual");
     }
@@ -506,10 +576,17 @@ function wireEvents(): void {
     if (direction) {
       event.preventDefault();
       void audio.unlock();
-      if (state === "attract" || state === "error") {
-        beginRound("keyboard");
+      if (state === "paused") {
+        resumeRoundWithKeyboard();
+      } else if (
+        state === "attract" ||
+        state === "error" ||
+        state === "waiting" ||
+        state === "gameover"
+      ) {
+        beginRound("keyboard", keyboardPoint);
       }
-      handleDirection(direction);
+      pressedDirections.add(direction);
       return;
     }
 
@@ -528,6 +605,19 @@ function wireEvents(): void {
     if (event.key.toLowerCase() === "r") {
       event.preventDefault();
       resetToWaiting();
+    }
+  });
+
+  window.addEventListener("keyup", (event) => {
+    const directions: Record<string, Direction | undefined> = {
+      ArrowUp: "up",
+      ArrowDown: "down",
+      ArrowLeft: "left",
+      ArrowRight: "right",
+    };
+    const direction = directions[event.key];
+    if (direction) {
+      pressedDirections.delete(direction);
     }
   });
 }

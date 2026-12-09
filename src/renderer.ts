@@ -1,8 +1,10 @@
 import type {
+  FoodTarget,
   GameEvent,
   GameSnapshot,
   GestureFrame,
   Point,
+  TrailPoint,
 } from "./types";
 
 interface Board {
@@ -10,7 +12,7 @@ interface Board {
   y: number;
   width: number;
   height: number;
-  cell: number;
+  unit: number;
 }
 
 interface Particle {
@@ -79,40 +81,34 @@ export class GameRenderer {
 
     if (event.type === "eat") {
       this.spawnBurst(
-        this.cellCenter(board, event.food),
-        18,
+        this.toBoard(board, event.food),
+        22,
         [SNAKE_HEAD, FOOD, "#ffffff"],
-        1.8,
+        2.1,
       );
-    }
-
-    if (event.type === "wrap") {
-      const entry = this.cellCenter(board, { x: event.x, y: event.y });
-      const exit = this.wrapExitPoint(board, event);
-      this.spawnBurst(exit, 10, [SNAKE_TAIL, "#ffffff"], 1.5);
-      this.spawnBurst(entry, 14, [SNAKE_HEAD, SNAKE_TAIL], 1.7);
-    }
-
-    if (event.type === "game-over") {
-      const head = board;
+    } else if (event.type === "wrap") {
+      this.spawnBurst(
+        this.toBoard(board, event),
+        14,
+        [SNAKE_TAIL, SNAKE_HEAD, "#ffffff"],
+        2.2,
+      );
+    } else if (event.type === "game-over") {
       this.spawnBurst(
         {
-          x: head.x + head.width / 2,
-          y: head.y + head.height / 2,
+          x: board.x + board.width / 2,
+          y: board.y + board.height / 2,
         },
-        42,
+        44,
         [FOOD, "#ff6f59", "#ffffff"],
-        3.2,
+        3.4,
       );
       this.shakeUntil = now + 320;
       this.shakeStrength = 8;
     }
   }
 
-  render(
-    snapshot: GameSnapshot,
-    options: RenderOptions,
-  ): void {
+  render(snapshot: GameSnapshot, options: RenderOptions): void {
     const { context } = this;
     const now = options.timestamp;
 
@@ -126,6 +122,7 @@ export class GameRenderer {
       shakeX = (Math.random() - 0.5) * this.shakeStrength * remaining;
       shakeY = (Math.random() - 0.5) * this.shakeStrength * remaining;
     }
+
     context.save();
     context.translate(shakeX, shakeY);
     context.drawImage(
@@ -151,7 +148,7 @@ export class GameRenderer {
       const board = this.createBoard();
       this.lastBoard = board;
       this.drawBoard(snapshot, board, now);
-      this.drawSnake(snapshot, board, now);
+      this.drawSnake(snapshot.trail, board, now);
     }
 
     this.updateAndDrawParticles(options.deltaMs);
@@ -185,14 +182,13 @@ export class GameRenderer {
 
     context.strokeStyle = "rgba(159, 229, 207, 0.035)";
     context.lineWidth = 1;
-    const spacing = 54;
-    for (let x = 0; x < this.width; x += spacing) {
+    for (let x = 0; x < this.width; x += 54) {
       context.beginPath();
       context.moveTo(x, 0);
       context.lineTo(x, this.height);
       context.stroke();
     }
-    for (let y = 0; y < this.height; y += spacing) {
+    for (let y = 0; y < this.height; y += 54) {
       context.beginPath();
       context.moveTo(0, y);
       context.lineTo(this.width, y);
@@ -222,10 +218,14 @@ export class GameRenderer {
     context.strokeStyle = "rgba(105, 238, 202, 0.08)";
     context.lineWidth = 1;
     for (let index = 0; index < 3; index += 1) {
-      const radius =
-        Math.min(this.width, this.height) * (0.28 + index * 0.115);
       context.beginPath();
-      context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+      context.arc(
+        centerX,
+        centerY,
+        Math.min(this.width, this.height) * (0.28 + index * 0.115),
+        0,
+        Math.PI * 2,
+      );
       context.stroke();
     }
 
@@ -246,11 +246,10 @@ export class GameRenderer {
   private drawIdleSnake(now: number): void {
     const context = this.context;
     const points: Point[] = [];
-    const count = 19;
     const amplitude = Math.min(64, this.height * 0.075);
 
-    for (let index = 0; index < count; index += 1) {
-      const progress = index / (count - 1);
+    for (let index = 0; index < 19; index += 1) {
+      const progress = index / 18;
       points.push({
         x:
           this.width * 0.56 +
@@ -263,17 +262,19 @@ export class GameRenderer {
     }
 
     this.strokeSnakePath(points, 23, true);
-
     const head = points[0];
     const next = points[1];
-    const angle = Math.atan2(head.y - next.y, head.x - next.x);
-    this.drawHead(head, angle, 25);
+    this.drawHead(
+      head,
+      Math.atan2(head.y - next.y, head.x - next.x),
+      25,
+      now,
+    );
 
-    const pulse = 1 + Math.sin(now * 0.003) * 0.16;
     this.drawFood(
-      { x: this.width * 0.91, y: this.height * 0.28 },
-      14,
-      pulse,
+      { x: 0.91, y: 0.28, radius: 0.035 },
+      this.createBoard(),
+      0.9 + Math.sin(now * 0.003) * 0.1,
       now,
     );
 
@@ -281,7 +282,6 @@ export class GameRenderer {
     context.globalAlpha = 0.42;
     context.fillStyle = "#d6ffe2";
     context.font = '600 11px "Avenir Next", sans-serif';
-    context.letterSpacing = "2px";
     context.fillText(
       "LIVE MOTION PREVIEW",
       this.width * 0.58,
@@ -303,7 +303,7 @@ export class GameRenderer {
       y: (this.height - height) / 2 + 22,
       width,
       height,
-      cell,
+      unit: cell,
     };
   }
 
@@ -317,13 +317,8 @@ export class GameRenderer {
     context.shadowColor = "rgba(94, 248, 192, 0.13)";
     context.shadowBlur = 36;
     context.fillStyle = "rgba(4, 17, 14, 0.78)";
-    this.roundRect(
-      board.x,
-      board.y,
-      board.width,
-      board.height,
-      24,
-    );
+    context.beginPath();
+    context.roundRect(board.x, board.y, board.width, board.height, 24);
     context.fill();
     context.shadowBlur = 0;
     context.strokeStyle = "rgba(119, 238, 202, 0.2)";
@@ -332,15 +327,15 @@ export class GameRenderer {
 
     context.strokeStyle = "rgba(120, 205, 184, 0.035)";
     context.lineWidth = 1;
-    for (let column = 1; column < this.columnsFromBoard(board); column += 1) {
-      const x = board.x + column * board.cell;
+    for (let column = 1; column < 24; column += 1) {
+      const x = board.x + column * board.unit;
       context.beginPath();
       context.moveTo(x, board.y);
       context.lineTo(x, board.y + board.height);
       context.stroke();
     }
-    for (let row = 1; row < this.rowsFromBoard(board); row += 1) {
-      const y = board.y + row * board.cell;
+    for (let row = 1; row < 16; row += 1) {
+      const y = board.y + row * board.unit;
       context.beginPath();
       context.moveTo(board.x, y);
       context.lineTo(board.x + board.width, y);
@@ -348,43 +343,61 @@ export class GameRenderer {
     }
 
     this.drawWrapPortals(board, now);
-
-    const foodPulse = 1 + Math.sin(now * 0.005) * 0.11;
     this.drawFood(
-      this.cellCenter(board, snapshot.food),
-      board.cell * 0.37,
-      foodPulse,
+      snapshot.food,
+      board,
+      1 + Math.sin(now * 0.005) * 0.11,
       now,
     );
     context.restore();
   }
 
   private drawSnake(
-    snapshot: GameSnapshot,
+    trail: TrailPoint[],
     board: Board,
     now: number,
   ): void {
-    const progress = snapshot.tickProgress;
-    const points = snapshot.snake.map((segment, index) => {
-      const previous =
-        snapshot.previousSnake[
-          Math.min(index, snapshot.previousSnake.length - 1)
-        ] ?? segment;
-      return this.cellCenter(board, {
-        x: previous.x + (segment.x - previous.x) * progress,
-        y: previous.y + (segment.y - previous.y) * progress,
-      });
-    });
-
-    if (points.length < 2) {
+    if (trail.length === 0) {
       return;
     }
-    this.strokeSnakeRuns(points, board, board.cell * 0.65, false);
 
-    const head = points[0];
-    const next = points[1];
-    const angle = Math.atan2(head.y - next.y, head.x - next.x);
-    this.drawHead(head, angle, board.cell * 0.62, now);
+    const runs: Point[][] = [];
+    let run: Point[] = [];
+    for (const point of trail) {
+      if (point.breakBefore && run.length > 0) {
+        runs.push(run);
+        run = [];
+      }
+      run.push(this.toBoard(board, point));
+    }
+    if (run.length > 0) {
+      runs.push(run);
+    }
+
+    const snakeWidth = Math.max(13, board.unit * 0.68);
+    for (const points of runs) {
+      if (points.length > 1) {
+        this.strokeSnakePath(points, snakeWidth, false);
+      }
+    }
+
+    const headIndex = trail.length - 1;
+    const head = this.toBoard(board, trail[headIndex]);
+    const previous =
+      trail[headIndex - 1] ?? trail[headIndex];
+    const previousScreen = this.toBoard(board, previous);
+    const angle = Math.atan2(
+      head.y - previousScreen.y,
+      head.x - previousScreen.x,
+    );
+    this.drawHead(
+      head,
+      Number.isFinite(angle) && Math.hypot(head.x - previousScreen.x, head.y - previousScreen.y) > 2
+        ? angle
+        : Math.PI,
+      snakeWidth * 0.55,
+      now,
+    );
   }
 
   private strokeSnakePath(
@@ -409,8 +422,7 @@ export class GameRenderer {
         (current.y + next.y) / 2,
       );
     }
-    const finalPoint = points[points.length - 1];
-    path.lineTo(finalPoint.x, finalPoint.y);
+    path.lineTo(points[points.length - 1].x, points[points.length - 1].y);
 
     context.shadowColor = SNAKE_MID;
     context.shadowBlur = idle ? 30 : 20;
@@ -422,8 +434,8 @@ export class GameRenderer {
     const gradient = context.createLinearGradient(
       points[0].x,
       points[0].y,
-      finalPoint.x,
-      finalPoint.y,
+      points[points.length - 1].x,
+      points[points.length - 1].y,
     );
     gradient.addColorStop(0, SNAKE_HEAD);
     gradient.addColorStop(0.55, SNAKE_MID);
@@ -433,7 +445,6 @@ export class GameRenderer {
     context.strokeStyle = gradient;
     context.lineWidth = width;
     context.stroke(path);
-
     context.globalAlpha = idle ? 0.2 : 0.38;
     context.strokeStyle = "#efffe8";
     context.lineWidth = Math.max(2, width * 0.17);
@@ -441,108 +452,11 @@ export class GameRenderer {
     context.restore();
   }
 
-  private strokeSnakeRuns(
-    points: Point[],
-    board: Board,
-    width: number,
-    idle: boolean,
-  ): void {
-    let runStart = 0;
-    for (let index = 1; index <= points.length; index += 1) {
-      const previous = points[index - 1];
-      const current = points[index];
-      const disconnected =
-        current &&
-        Math.hypot(current.x - previous.x, current.y - previous.y) >
-          board.cell * 1.5;
-      if (current && !disconnected) {
-        continue;
-      }
-
-      const run = points.slice(runStart, index);
-      if (run.length > 1) {
-        this.strokeSnakePath(run, width, idle);
-      }
-      runStart = index;
-    }
-  }
-
-  private drawWrapPortals(board: Board, now: number): void {
-    const context = this.context;
-    const segmentLength = board.cell * 0.38;
-    const gap = board.cell * 0.44;
-    const pulse = 0.18 + Math.sin(now * 0.003) * 0.06;
-
-    context.save();
-    context.strokeStyle = `rgba(84, 238, 224, ${pulse})`;
-    context.lineWidth = 2;
-    context.lineCap = "round";
-
-    for (let x = board.x + board.cell * 0.25; x < board.x + board.width;) {
-      context.beginPath();
-      context.moveTo(x, board.y);
-      context.lineTo(Math.min(x + segmentLength, board.x + board.width), board.y);
-      context.stroke();
-      context.beginPath();
-      context.moveTo(x, board.y + board.height);
-      context.lineTo(
-        Math.min(x + segmentLength, board.x + board.width),
-        board.y + board.height,
-      );
-      context.stroke();
-      x += segmentLength + gap;
-    }
-
-    for (let y = board.y + board.cell * 0.25; y < board.y + board.height;) {
-      context.beginPath();
-      context.moveTo(board.x, y);
-      context.lineTo(board.x, Math.min(y + segmentLength, board.y + board.height));
-      context.stroke();
-      context.beginPath();
-      context.moveTo(board.x + board.width, y);
-      context.lineTo(
-        board.x + board.width,
-        Math.min(y + segmentLength, board.y + board.height),
-      );
-      context.stroke();
-      y += segmentLength + gap;
-    }
-    context.restore();
-  }
-
-  private wrapExitPoint(
-    board: Board,
-    event: Extract<GameEvent, { type: "wrap" }>,
-  ): Point {
-    if (event.direction === "up") {
-      return {
-        x: board.x + (event.x + 0.5) * board.cell,
-        y: board.y,
-      };
-    }
-    if (event.direction === "down") {
-      return {
-        x: board.x + (event.x + 0.5) * board.cell,
-        y: board.y + board.height,
-      };
-    }
-    if (event.direction === "left") {
-      return {
-        x: board.x,
-        y: board.y + (event.y + 0.5) * board.cell,
-      };
-    }
-    return {
-      x: board.x + board.width,
-      y: board.y + (event.y + 0.5) * board.cell,
-    };
-  }
-
   private drawHead(
     point: Point,
     angle: number,
     radius: number,
-    now = 0,
+    now: number,
   ): void {
     const context = this.context;
     context.save();
@@ -575,26 +489,25 @@ export class GameRenderer {
   }
 
   private drawFood(
-    point: Point,
-    radius: number,
+    food: FoodTarget,
+    board: Board,
     pulse: number,
     now: number,
   ): void {
+    const point = this.toBoard(board, food);
+    const radius = Math.max(8, food.radius * board.width);
     const context = this.context;
+
     context.save();
     context.translate(point.x, point.y);
-
     for (let ring = 0; ring < 2; ring += 1) {
-      const ringProgress = ((now * 0.0005 + ring * 0.5) % 1);
-      context.strokeStyle = `rgba(255, 174, 66, ${
-        0.42 * (1 - ringProgress)
-      })`;
+      const progress = (now * 0.0005 + ring * 0.5) % 1;
+      context.strokeStyle = `rgba(255, 174, 66, ${0.42 * (1 - progress)})`;
       context.lineWidth = 1.3;
       context.beginPath();
-      context.arc(0, 0, radius * (1.4 + ringProgress * 1.9), 0, Math.PI * 2);
+      context.arc(0, 0, radius * (1.4 + progress * 1.9), 0, Math.PI * 2);
       context.stroke();
     }
-
     context.shadowColor = FOOD;
     context.shadowBlur = 26;
     context.fillStyle = FOOD;
@@ -615,6 +528,20 @@ export class GameRenderer {
     context.restore();
   }
 
+  private drawWrapPortals(board: Board, now: number): void {
+    const context = this.context;
+    const segmentLength = board.unit * 0.38;
+    const gap = board.unit * 0.44;
+    const pulse = 0.18 + Math.sin(now * 0.003) * 0.06;
+    context.save();
+    context.strokeStyle = `rgba(84, 238, 224, ${pulse})`;
+    context.lineWidth = 2;
+    context.lineCap = "round";
+    context.setLineDash([segmentLength, gap]);
+    context.strokeRect(board.x, board.y, board.width, board.height);
+    context.restore();
+  }
+
   private spawnBurst(
     point: Point,
     count: number,
@@ -622,11 +549,14 @@ export class GameRenderer {
     speed: number,
   ): void {
     const availableSlots = Math.max(0, 90 - this.particles.length);
-    const particleCount = Math.min(count, availableSlots);
-    for (let index = 0; index < particleCount; index += 1) {
+    for (
+      let index = 0;
+      index < Math.min(count, availableSlots);
+      index += 1
+    ) {
       const angle = Math.random() * Math.PI * 2;
       const velocity = (0.5 + Math.random()) * speed;
-      const life = 420 + Math.random() * 520;
+      const life = 360 + Math.random() * 520;
       this.particles.push({
         x: point.x,
         y: point.y,
@@ -652,8 +582,8 @@ export class GameRenderer {
       const lifeRatio = particle.life / particle.maxLife;
       particle.x += particle.velocityX * (deltaMs / 16);
       particle.y += particle.velocityY * (deltaMs / 16);
-      particle.velocityX *= 0.985;
-      particle.velocityY *= 0.985;
+      particle.velocityX *= 0.98;
+      particle.velocityY *= 0.98;
       context.globalAlpha = lifeRatio;
       context.fillStyle = particle.color;
       context.beginPath();
@@ -669,29 +599,10 @@ export class GameRenderer {
     context.globalAlpha = 1;
   }
 
-  private cellCenter(board: Board, point: Point): Point {
+  private toBoard(board: Board, point: Point): Point {
     return {
-      x: board.x + (point.x + 0.5) * board.cell,
-      y: board.y + (point.y + 0.5) * board.cell,
+      x: board.x + point.x * board.width,
+      y: board.y + point.y * board.height,
     };
-  }
-
-  private roundRect(
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    radius: number,
-  ): void {
-    this.context.beginPath();
-    this.context.roundRect(x, y, width, height, radius);
-  }
-
-  private columnsFromBoard(board: Board): number {
-    return Math.round(board.width / board.cell);
-  }
-
-  private rowsFromBoard(board: Board): number {
-    return Math.round(board.height / board.cell);
   }
 }

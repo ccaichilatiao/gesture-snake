@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GestureController } from "./gesture-controller";
-import type { Direction, TrackedHand } from "./types";
+import type { TrackedHand } from "./types";
 
 function hand(id: number, x: number, y: number): TrackedHand {
   return {
@@ -10,28 +10,6 @@ function hand(id: number, x: number, y: number): TrackedHand {
     handedness: "Unknown",
     landmarks: Array.from({ length: 21 }, () => ({ x, y, z: 0 })),
   };
-}
-
-function pointingHand(
-  id: number,
-  x: number,
-  y: number,
-  direction: Direction,
-): TrackedHand {
-  const base = hand(id, x, y);
-  const rawPalmX = 1 - x;
-  const offset = 0.12;
-  const tip = {
-    x:
-      rawPalmX +
-      (direction === "left" ? offset : direction === "right" ? -offset : 0),
-    y:
-      y +
-      (direction === "down" ? offset : direction === "up" ? -offset : 0),
-  };
-  base.landmarks[5] = { x: rawPalmX, y, z: 0 };
-  base.landmarks[8] = { ...tip, z: 0 };
-  return base;
 }
 
 describe("GestureController", () => {
@@ -57,24 +35,23 @@ describe("GestureController", () => {
 
     expect(frame.controlHandId).toBe(1);
     expect(frame.hasSecondHand).toBe(true);
-    expect(frame.direction).toBeNull();
   });
 
-  it.each<Direction>(["up", "down", "left", "right"])(
-    "turns when the index finger points %s",
-    (direction) => {
-      const controller = new GestureController();
-      controller.update([hand(1, 0.5, 0.5)], 0);
-      controller.update([hand(1, 0.5, 0.5)], 600);
+  it("keeps the locked hand active outside the initial control zone", () => {
+    const controller = new GestureController();
+    controller.update([hand(1, 0.5, 0.5)], 0);
+    controller.update([hand(1, 0.5, 0.5)], 600);
 
-      const finger = pointingHand(1, 0.5, 0.5, direction);
-      controller.update([finger], 800);
-      const frame = controller.update([finger], 880);
-      expect(frame.direction).toBe(direction);
-    },
-  );
+    let frame = controller.update([hand(1, 0.9, 0.7)], 700);
+    frame = controller.update([hand(1, 0.9, 0.7)], 716);
+    frame = controller.update([hand(1, 0.9, 0.7)], 732);
+    frame = controller.update([hand(1, 0.9, 0.7)], 748);
+    expect(frame.phase).toBe("active");
+    expect(frame.controlHandId).toBe(1);
+    expect(frame.outsideControlZone).toBe(true);
+  });
 
-  it("freezes direction when two hands overlap", () => {
+  it("reports overlap when two hands are too close", () => {
     const controller = new GestureController();
     const primary = hand(1, 0.5, 0.5);
     controller.update([primary], 0);
@@ -86,7 +63,6 @@ describe("GestureController", () => {
     );
 
     expect(frame.overlap).toBe(true);
-    expect(frame.direction).toBeNull();
   });
 
   it("suspends and then requires an explicit new lock", () => {

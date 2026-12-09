@@ -20,20 +20,24 @@ export interface TrackedHand {
 }
 
 export interface GameSnapshot {
-  snake: Point[];
-  previousSnake: Point[];
-  food: Point;
-  direction: Direction;
+  trail: TrailPoint[];
+  food: FoodTarget;
   score: number;
   running: boolean;
   gameOver: boolean;
-  tickProgress: number;
-  speedMs: number;
+  targetLength: number;
+}
+
+export interface TrailPoint extends Point {
+  breakBefore: boolean;
+}
+
+export interface FoodTarget extends Point {
+  radius: number;
 }
 
 export type GameEvent =
-  | { type: "turn"; direction: Direction }
-  | { type: "eat"; score: number; food: Point }
+  | { type: "eat"; score: number; food: FoodTarget }
   | {
       type: "wrap";
       direction: Direction;
@@ -53,7 +57,6 @@ export interface GestureFrame {
   phase: GesturePhase;
   progress: number;
   controlHandId: number | null;
-  direction: Direction | null;
   handCount: number;
   hasSecondHand: boolean;
   overlap: boolean;

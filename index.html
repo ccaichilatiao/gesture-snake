@@ -48,14 +48,14 @@
           <span>让能量蛇开吃。</span>
         </h1>
         <p class="hero-copy">
-          将一只手伸到摄像头前并锁定。伸出食指指向想去的方向，蛇就会跟着手指转弯；从棋盘一侧出去，会从对边重新出现。
+          将一只手伸到摄像头前并锁定。伸出食指，指尖就是蛇头，蛇身会跟着指尖轨迹移动；指尖越过棋盘边缘时，蛇会从对边继续前进。
         </p>
         <div class="hero-actions">
           <button id="start-button" class="primary-button" type="button">
             <span class="button-icon" aria-hidden="true">↗</span>
             启动手势追踪
           </button>
-          <p class="keyboard-note">伸出食指 · 四边可穿越 · 方向键可用</p>
+          <p class="keyboard-note">食指尖控制 · 蛇身跟随 · 方向键可用</p>
         </div>
       </section>
 
@@ -112,20 +112,12 @@
         <span id="play-hint-text">将手掌停在中央圆圈内</span>
       </div>
 
-      <div class="direction-compass" id="direction-compass" aria-hidden="true">
-        <span class="compass-arrow compass-up">↑</span>
-        <span class="compass-arrow compass-right">→</span>
-        <span class="compass-arrow compass-down">↓</span>
-        <span class="compass-arrow compass-left">←</span>
-        <span class="compass-core"></span>
-      </div>
-
       <div class="overlay" id="pause-overlay" hidden>
         <div class="overlay-card">
           <p class="eyebrow"><span></span> 能量暂停</p>
           <h2 id="pause-title">回到控制圈</h2>
           <p id="pause-copy">
-            把手掌重新放回摄像头中央，稳定停留一秒后继续。
+            把食指尖重新放回摄像头中央，稳定停留一秒后继续。
           </p>
           <button id="resume-button" class="secondary-button" type="button">
             用键盘继续

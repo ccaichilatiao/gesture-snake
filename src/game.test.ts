@@ -2,77 +2,66 @@ import { describe, expect, it } from "vitest";
 import { SnakeGame } from "./game";
 
 describe("SnakeGame", () => {
-  it("ignores direct reversal", () => {
-    const game = new SnakeGame();
-    game.start();
+  it("uses the fingertip as the newest trail point", () => {
+    const game = new SnakeGame({ rng: () => 0.5 });
+    game.start({ x: 0.5, y: 0.4 });
+    const snapshot = game.getSnapshot();
 
-    expect(game.requestDirection("left")).toBe(false);
-    expect(game.getSnapshot().direction).toBe("right");
+    expect(snapshot.trail.at(-1)).toMatchObject({ x: 0.5, y: 0.4 });
+    expect(snapshot.trail.length).toBeGreaterThan(3);
   });
 
-  it("accepts at most two queued turns", () => {
-    const game = new SnakeGame();
-    game.start();
+  it("follows a moving fingertip", () => {
+    const game = new SnakeGame({ rng: () => 0.5 });
+    game.start({ x: 0.3, y: 0.4 });
+    game.update({ x: 0.32, y: 0.4 });
 
-    expect(game.requestDirection("up")).toBe(true);
-    expect(game.requestDirection("left")).toBe(true);
-    expect(game.requestDirection("down")).toBe(false);
-  });
-
-  it("waits for a tick before applying a queued turn", () => {
-    const game = new SnakeGame({ initialSpeedMs: 100 });
-    game.start();
-    game.requestDirection("up");
-
-    expect(game.getSnapshot().direction).toBe("right");
-    game.update(100);
-    expect(game.getSnapshot().direction).toBe("up");
-  });
-
-  it("pauses game movement", () => {
-    const game = new SnakeGame({ initialSpeedMs: 100 });
-    game.start();
-    const before = game.getSnapshot().snake[0];
-    game.pause();
-    game.update(500);
-    const after = game.getSnapshot().snake[0];
-
-    expect(after).toEqual(before);
-  });
-
-  it("wraps across the right edge to the same row on the left", () => {
-    const game = new SnakeGame({
-      columns: 6,
-      rows: 6,
-      initialLength: 2,
-      initialSpeedMs: 50,
-      rng: () => 0,
+    expect(game.getSnapshot().trail.at(-1)).toMatchObject({
+      x: 0.32,
+      y: 0.4,
     });
-    game.start();
+  });
 
-    const events = game.update(150);
+  it("eats food, scores, and grows", () => {
+    const game = new SnakeGame({
+      pointSpacing: 0.001,
+      collisionGracePoints: 100,
+      rng: () => 0.5,
+    });
+    game.start({ x: 0.5, y: 0.5 });
+    const food = game.getSnapshot().food;
+    const before = game.getSnapshot().targetLength;
+    const events = game.update({ x: food.x, y: food.y });
+    const after = game.getSnapshot();
+
+    expect(events.some((event) => event.type === "eat")).toBe(true);
+    expect(after.score).toBe(1);
+    expect(after.targetLength).toBeGreaterThan(before);
+  });
+
+  it("marks a new trail run when the fingertip crosses opposite edges", () => {
+    const game = new SnakeGame({ rng: () => 0.5 });
+    game.start({ x: 0.02, y: 0.4 });
+    const events = game.update({ x: 0.98, y: 0.4 });
     const snapshot = game.getSnapshot();
 
     expect(events.some((event) => event.type === "wrap")).toBe(true);
-    expect(snapshot.snake[0]).toEqual({ x: 0, y: 3 });
-    expect(snapshot.gameOver).toBe(false);
+    expect(snapshot.trail.at(-1)?.breakBefore).toBe(true);
   });
 
-  it("wraps across the top edge to the same column at the bottom", () => {
-    const game = new SnakeGame({
-      columns: 10,
-      rows: 4,
-      initialLength: 2,
-      initialSpeedMs: 50,
-      rng: () => 0,
+  it("pauses and resumes the round", () => {
+    const game = new SnakeGame({ rng: () => 0.5 });
+    game.start({ x: 0.5, y: 0.5 });
+    game.pause();
+    const before = game.getSnapshot().trail.at(-1);
+    game.update({ x: 0.62, y: 0.5 });
+    expect(game.getSnapshot().trail.at(-1)).toEqual(before);
+
+    game.resume();
+    game.update({ x: 0.62, y: 0.5 });
+    expect(game.getSnapshot().trail.at(-1)).toMatchObject({
+      x: 0.62,
+      y: 0.5,
     });
-    game.start();
-    game.requestDirection("up");
-
-    game.update(150);
-    const snapshot = game.getSnapshot();
-
-    expect(snapshot.snake[0]).toEqual({ x: 5, y: 3 });
-    expect(snapshot.gameOver).toBe(false);
   });
 });

@@ -646,86 +646,6 @@ button:focus-visible {
   font-size: 12px;
 }
 
-.direction-compass {
-  position: absolute;
-  z-index: 10;
-  bottom: 55px;
-  left: clamp(24px, 3.4vw, 52px);
-  width: 96px;
-  height: 96px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 250ms ease;
-}
-
-.app[data-state="playing"] .direction-compass {
-  opacity: 1;
-}
-
-.compass-arrow {
-  position: absolute;
-  color: rgba(219, 242, 232, 0.22);
-  font-size: 12px;
-  transition:
-    color 120ms ease,
-    filter 120ms ease,
-    transform 120ms ease;
-}
-
-.compass-up {
-  top: 4px;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.compass-right {
-  top: 50%;
-  right: 5px;
-  transform: translateY(-50%);
-}
-
-.compass-down {
-  bottom: 4px;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.compass-left {
-  top: 50%;
-  left: 5px;
-  transform: translateY(-50%);
-}
-
-.compass-core {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 42px;
-  height: 42px;
-  border: 1px solid rgba(200, 255, 77, 0.21);
-  border-radius: 50%;
-  box-shadow: inset 0 0 18px rgba(200, 255, 77, 0.03);
-  transform: translate(-50%, -50%);
-}
-
-.direction-compass[data-direction="up"] .compass-up,
-.direction-compass[data-direction="right"] .compass-right,
-.direction-compass[data-direction="down"] .compass-down,
-.direction-compass[data-direction="left"] .compass-left {
-  color: var(--accent);
-  filter: drop-shadow(0 0 8px rgba(200, 255, 77, 0.7));
-}
-
-.direction-compass[data-direction="up"] .compass-up,
-.direction-compass[data-direction="down"] .compass-down {
-  transform: translateX(-50%) scale(1.35);
-}
-
-.direction-compass[data-direction="right"] .compass-right,
-.direction-compass[data-direction="left"] .compass-left {
-  transform: translateY(-50%) scale(1.35);
-}
-
 .overlay {
   position: absolute;
   z-index: 30;
@@ -989,16 +909,76 @@ button:focus-visible {
     width: 220px;
   }
 
-  .direction-compass {
-    display: none;
-  }
-
   .utility-bar {
     right: 20px;
   }
 
   .utility-bar span:nth-last-child(-n + 2) {
     display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .topbar {
+    left: 16px;
+    right: 12px;
+  }
+
+  .brand-mark {
+    width: 38px;
+    height: 38px;
+  }
+
+  .brand-name {
+    font-size: 10px;
+  }
+
+  .brand-edition {
+    font-size: 8px;
+  }
+
+  .scoreboard {
+    min-width: 150px;
+    gap: 12px;
+    padding: 9px 13px;
+  }
+
+  .hero {
+    top: 105px;
+    left: 20px;
+    width: calc(100% - 40px);
+  }
+
+  .hero h1 {
+    font-size: clamp(38px, 11vw, 48px);
+  }
+
+  .hero-copy {
+    max-width: 78%;
+  }
+
+  .keyboard-note {
+    display: none;
+  }
+
+  .camera-card,
+  .app[data-state="playing"] .camera-card,
+  .app[data-state="paused"] .camera-card,
+  .app[data-state="gameover"] .camera-card {
+    right: 14px;
+    bottom: 40px;
+    width: 172px;
+  }
+
+  .camera-badge,
+  .privacy-note {
+    display: none;
+  }
+
+  .play-hint {
+    bottom: 14px;
+    max-width: calc(100% - 28px);
+    white-space: nowrap;
   }
 }
 
