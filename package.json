@@ -1,0 +1,24 @@
+{
+  "name": "gesture-snake",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "tsc --noEmit",
+    "sync:mediapipe": "node scripts/sync-mediapipe-assets.mjs",
+    "postinstall": "node scripts/sync-mediapipe-assets.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^6.4.1",
+    "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "@mediapipe/hands": "^0.4.1675469240"
+  }
+}

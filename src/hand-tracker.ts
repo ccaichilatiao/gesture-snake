@@ -1,0 +1,262 @@
+import {
+  HAND_CONNECTIONS,
+  Hands,
+  type NormalizedLandmark,
+  type Results,
+} from "@mediapipe/hands";
+import type { Point, TrackedHand } from "./types";
+
+interface PreviousHand {
+  hand: TrackedHand;
+  velocity: Point;
+  seenAt: number;
+}
+
+const PALM_LANDMARKS = [0, 5, 9, 13, 17];
+
+function palmCenter(landmarks: NormalizedLandmark[]): Point {
+  const center = PALM_LANDMARKS.reduce(
+    (sum, index) => ({
+      x: sum.x + (1 - landmarks[index].x),
+      y: sum.y + landmarks[index].y,
+    }),
+    { x: 0, y: 0 },
+  );
+  return {
+    x: center.x / PALM_LANDMARKS.length,
+    y: center.y / PALM_LANDMARKS.length,
+  };
+}
+
+export class HandIdAssigner {
+  private nextId = 1;
+  private previous = new Map<number, PreviousHand>();
+
+  assign(
+    observations: Array<Omit<TrackedHand, "id">>,
+    timestamp: number,
+  ): TrackedHand[] {
+    const available = new Map(this.previous);
+    const assigned: Array<{ hand: TrackedHand; distance: number }> = [];
+
+    for (const observation of observations) {
+      let best: { id: number; distance: number; actualDistance: number } | null =
+        null;
+
+      for (const [id, previous] of available) {
+        const elapsed = Math.max(0, timestamp - previous.seenAt);
+        const predicted = {
+          x: previous.hand.palm.x + previous.velocity.x * elapsed,
+          y: previous.hand.palm.y + previous.velocity.y * elapsed,
+        };
+        const distanceToPrediction = Math.hypot(
+          observation.palm.x - predicted.x,
+          observation.palm.y - predicted.y,
+        );
+        const actualDistance = Math.hypot(
+          observation.palm.x - previous.hand.palm.x,
+          observation.palm.y - previous.hand.palm.y,
+        );
+        const distance = distanceToPrediction * 0.7 + actualDistance * 0.3;
+
+        if (!best || distance < best.distance) {
+          best = { id, distance, actualDistance };
+        }
+      }
+
+      const id =
+        best && best.distance < 0.35 ? best.id : (this.nextId += 1);
+      if (best) {
+        available.delete(best.id);
+      }
+      assigned.push({
+        hand: { ...observation, id },
+        distance: best?.distance ?? 0,
+      });
+    }
+
+    const hands = assigned.map(({ hand }) => hand);
+    const now = new Map<number, PreviousHand>();
+
+    for (const hand of hands) {
+      const prior = this.previous.get(hand.id);
+      const elapsed = prior ? Math.max(1, timestamp - prior.seenAt) : 1;
+      const velocity = prior
+        ? {
+            x: (hand.palm.x - prior.hand.palm.x) / elapsed,
+            y: (hand.palm.y - prior.hand.palm.y) / elapsed,
+          }
+        : { x: 0, y: 0 };
+      now.set(hand.id, { hand, velocity, seenAt: timestamp });
+    }
+
+    for (const [id, previous] of this.previous) {
+      if (
+        !now.has(id) &&
+        timestamp - previous.seenAt < 1_500 &&
+        available.has(id)
+      ) {
+        now.set(id, previous);
+      }
+    }
+    this.previous = now;
+
+    return hands;
+  }
+
+  reset(): void {
+    this.previous.clear();
+  }
+}
+
+export class HandTracker {
+  private hands: Hands | null = null;
+  private readonly assigner = new HandIdAssigner();
+  private latest: TrackedHand[] = [];
+  private busy = false;
+  private lastSentAt = 0;
+
+  async initialize(): Promise<void> {
+    if (this.hands) {
+      return;
+    }
+    this.hands = new Hands({
+      locateFile: (file) => `/mediapipe-hands/${file}`,
+    });
+    this.hands.setOptions({
+      selfieMode: false,
+      maxNumHands: 2,
+      modelComplexity: 0,
+      minDetectionConfidence: 0.55,
+      minTrackingConfidence: 0.5,
+    });
+    this.hands.onResults((results) => this.handleResults(results));
+    await this.hands.initialize();
+  }
+
+  async process(video: HTMLVideoElement, timestamp: number): Promise<void> {
+    if (
+      !this.hands ||
+      this.busy ||
+      video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+      timestamp - this.lastSentAt < 32
+    ) {
+      return;
+    }
+
+    this.busy = true;
+    this.lastSentAt = timestamp;
+    try {
+      await this.hands.send({ image: video });
+    } catch (error) {
+      console.error("Hand tracking frame failed", error);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  getHands(): TrackedHand[] {
+    return this.latest;
+  }
+
+  reset(): void {
+    this.assigner.reset();
+    this.latest = [];
+  }
+
+  async close(): Promise<void> {
+    await this.hands?.close();
+    this.hands = null;
+    this.reset();
+  }
+
+  private handleResults(results: Results): void {
+    const timestamp = performance.now();
+    const observations = results.multiHandLandmarks.map(
+      (landmarks, index) => ({
+        palm: palmCenter(landmarks),
+        confidence: results.multiHandedness[index]?.score ?? 0,
+        handedness: results.multiHandedness[index]?.label ?? "Unknown",
+        landmarks: landmarks.map((landmark) => ({
+          x: landmark.x,
+          y: landmark.y,
+          z: landmark.z,
+        })),
+      }),
+    );
+    this.latest = this.assigner.assign(observations, timestamp);
+  }
+}
+
+export function drawHandOverlay(
+  canvas: HTMLCanvasElement,
+  hands: TrackedHand[],
+  controlHandId: number | null,
+): void {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio, 2);
+  const width = Math.max(1, Math.round(rect.width * dpr));
+  const height = Math.max(1, Math.round(rect.height * dpr));
+
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+
+  const context = canvas.getContext("2d");
+  if (!context) {
+    return;
+  }
+
+  context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  context.clearRect(0, 0, rect.width, rect.height);
+
+  for (const hand of hands) {
+    const isControl = hand.id === controlHandId;
+    const color = isControl ? "#c8ff4d" : "rgba(210, 230, 225, 0.42)";
+    const point = (index: number) => ({
+      x: rect.width - hand.landmarks[index].x * rect.width,
+      y: hand.landmarks[index].y * rect.height,
+    });
+
+    context.strokeStyle = color;
+    context.lineWidth = isControl ? 2.2 : 1.2;
+    context.lineCap = "round";
+    for (const [start, end] of HAND_CONNECTIONS) {
+      const from = point(start);
+      const to = point(end);
+      context.beginPath();
+      context.moveTo(from.x, from.y);
+      context.lineTo(to.x, to.y);
+      context.stroke();
+    }
+
+    for (let index = 0; index < hand.landmarks.length; index += 1) {
+      const landmark = point(index);
+      context.fillStyle =
+        index === 9 ? color : isControl ? "rgba(200, 255, 77, 0.72)" : color;
+      context.beginPath();
+      context.arc(
+        landmark.x,
+        landmark.y,
+        index === 9 ? 5 : isControl ? 2.3 : 1.7,
+        0,
+        Math.PI * 2,
+      );
+      context.fill();
+    }
+
+    if (isControl) {
+      const fingertip = point(8);
+      context.strokeStyle = "#f3ffd6";
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.arc(fingertip.x, fingertip.y, 8, 0, Math.PI * 2);
+      context.stroke();
+      context.fillStyle = "#c8ff4d";
+      context.beginPath();
+      context.arc(fingertip.x, fingertip.y, 2.4, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+}
