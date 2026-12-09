@@ -127,8 +127,8 @@ export class HandTracker {
       selfieMode: false,
       maxNumHands: 2,
       modelComplexity: 0,
-      minDetectionConfidence: 0.55,
-      minTrackingConfidence: 0.5,
+      minDetectionConfidence: 0.5,
+      minTrackingConfidence: 0.38,
     });
     this.hands.onResults((results) => this.handleResults(results));
     await this.hands.initialize();

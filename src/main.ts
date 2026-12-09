@@ -1,6 +1,7 @@
 import "./style.css";
 import { AudioFeedback } from "./audio";
 import { CameraService } from "./camera";
+import { fingerSteeringTarget } from "./finger-steering";
 import { SnakeGame } from "./game";
 import { GestureController } from "./gesture-controller";
 import { drawHandOverlay, HandTracker } from "./hand-tracker";
@@ -157,14 +158,10 @@ function showCameraError(error: unknown): void {
 }
 
 function fingerTip(hand: TrackedHand | undefined): Point | null {
-  const tip = hand?.landmarks[8];
-  if (!tip) {
+  if (!hand) {
     return null;
   }
-  return {
-    x: Math.max(0, Math.min(1, 1 - tip.x)),
-    y: Math.max(0, Math.min(1, tip.y)),
-  };
+  return fingerSteeringTarget(hand);
 }
 
 function controlFingerTip(): Point | null {
@@ -189,8 +186,8 @@ function smoothFingerPoint(point: Point): Point {
   }
 
   smoothedFinger = {
-    x: smoothedFinger.x + (point.x - smoothedFinger.x) * 0.52,
-    y: smoothedFinger.y + (point.y - smoothedFinger.y) * 0.52,
+    x: smoothedFinger.x + (point.x - smoothedFinger.x) * 0.72,
+    y: smoothedFinger.y + (point.y - smoothedFinger.y) * 0.72,
   };
   return smoothedFinger;
 }
@@ -252,7 +249,7 @@ function beginRound(mode: InputMode, startTarget?: Point | null): void {
   void audio.unlock().then(() => audio.start());
   showToast(
     mode === "gesture"
-      ? "食指尖已连接 · 自动巡航"
+      ? "食指控制已连接 · 自动巡航"
       : "键盘控制已接管",
   );
 }
@@ -368,7 +365,7 @@ function updateGestureUi(frame: GestureFrame, now: number): void {
   } else if (frame.phase === "locking") {
     hint = `保持手掌 · ${Math.round(frame.progress * 100)}%`;
   } else if (frame.phase === "active") {
-    hint = "食指尖选择方向 · 蛇自动前进";
+    hint = "转动食指选择方向 · 蛇自动前进";
   } else if (frame.phase === "suspended") {
     hint = "手部暂时丢失 · 蛇会停在当前位置";
   } else if (frame.phase === "relock") {

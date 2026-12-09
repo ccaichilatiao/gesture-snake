@@ -20,9 +20,9 @@ interface SnakeGameOptions {
   rng?: () => number;
 }
 
-const JOYSTICK_DEAD_ZONE = 0.075;
+const JOYSTICK_DEAD_ZONE = 0.045;
 const MAX_TARGET_TURN = (100 * Math.PI) / 180;
-const MAX_TURN_RATE = 2.35;
+const MAX_TURN_RATE = 4.2;
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.max(minimum, Math.min(maximum, value));
@@ -271,19 +271,48 @@ export class SnakeGame {
 
   private placeFood(): void {
     const head = this.trail[this.trail.length - 1];
-    let candidate = { x: 0.75, y: 0.5 };
+    let candidate = { x: 0.5, y: 0.35 };
+    let found = false;
 
-    for (let attempt = 0; attempt < 24; attempt += 1) {
+    for (let attempt = 0; attempt < 48; attempt += 1) {
       candidate = {
-        x: 0.1 + this.rng() * 0.8,
-        y: 0.1 + this.rng() * 0.8,
+        x: 0.08 + this.rng() * 0.84,
+        y: 0.14 + this.rng() * 0.62,
       };
-      if (!head || this.distance(candidate, head) > 0.16) {
+      if (this.isFoodPositionClear(candidate, head)) {
+        found = true;
         break;
       }
     }
 
+    if (!found) {
+      for (let y = 0.2; y <= 0.72; y += 0.08) {
+        for (let x = 0.12; x <= 0.88; x += 0.08) {
+          candidate = { x, y };
+          if (this.isFoodPositionClear(candidate, head)) {
+            found = true;
+            break;
+          }
+        }
+        if (found) {
+          break;
+        }
+      }
+    }
+
     this.food = { ...candidate, radius: this.foodRadius };
+  }
+
+  private isFoodPositionClear(
+    candidate: Point,
+    head: Point | undefined,
+  ): boolean {
+    if (head && this.distance(candidate, head) < 0.14) {
+      return false;
+    }
+    return this.trail.every(
+      (point) => this.distance(candidate, point) > 0.045,
+    );
   }
 
   private collidesWithTrail(point: Point): boolean {

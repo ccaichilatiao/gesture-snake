@@ -97,4 +97,23 @@ describe("SnakeGame", () => {
       ),
     ).toBe(true);
   });
+
+  it("keeps the reward in a visible area away from the snake", () => {
+    const game = new SnakeGame({ rng: () => 0.5 });
+    game.start({ x: 0.8, y: 0.5 });
+    const snapshot = game.getSnapshot();
+
+    expect(snapshot.food.x).toBeGreaterThanOrEqual(0.08);
+    expect(snapshot.food.x).toBeLessThanOrEqual(0.92);
+    expect(snapshot.food.y).toBeGreaterThanOrEqual(0.14);
+    expect(snapshot.food.y).toBeLessThanOrEqual(0.76);
+    expect(
+      snapshot.trail.every(
+        (point) => Math.hypot(
+          (point.x - snapshot.food.x) * 1.5,
+          point.y - snapshot.food.y,
+        ) > 0.045,
+      ),
+    ).toBe(true);
+  });
 });
