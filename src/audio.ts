@@ -20,10 +20,6 @@ export class AudioFeedback {
     this.playTone(660, 0.08, "sine", 0.06, 260);
   }
 
-  wrap(): void {
-    this.playTone(430, 0.09, "sine", 0.035, 300);
-  }
-
   start(): void {
     this.playTone(380, 0.09, "triangle", 0.045, 340);
   }

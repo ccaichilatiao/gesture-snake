@@ -86,13 +86,6 @@ export class GameRenderer {
         [SNAKE_HEAD, FOOD, "#ffffff"],
         2.1,
       );
-    } else if (event.type === "wrap") {
-      this.spawnBurst(
-        this.toBoard(board, event),
-        14,
-        [SNAKE_TAIL, SNAKE_HEAD, "#ffffff"],
-        2.2,
-      );
     } else if (event.type === "game-over") {
       this.spawnBurst(
         {
@@ -147,7 +140,7 @@ export class GameRenderer {
     } else {
       const board = this.createBoard();
       this.lastBoard = board;
-      this.drawBoard(snapshot, board, now);
+      this.drawBoard(snapshot, board);
       this.drawSnake(snapshot.trail, board, now);
     }
 
@@ -304,7 +297,6 @@ export class GameRenderer {
   private drawBoard(
     snapshot: GameSnapshot,
     board: Board,
-    now: number,
   ): void {
     const context = this.context;
     context.save();
@@ -336,7 +328,6 @@ export class GameRenderer {
       context.stroke();
     }
 
-    this.drawWrapPortals(board, now);
     this.drawFood(
       snapshot.food,
       board,
@@ -507,20 +498,6 @@ export class GameRenderer {
       Math.PI * 2,
     );
     context.fill();
-    context.restore();
-  }
-
-  private drawWrapPortals(board: Board, now: number): void {
-    const context = this.context;
-    const segmentLength = board.unit * 0.38;
-    const gap = board.unit * 0.44;
-    const pulse = 0.18 + Math.sin(now * 0.003) * 0.06;
-    context.save();
-    context.strokeStyle = `rgba(84, 238, 224, ${pulse})`;
-    context.lineWidth = 2;
-    context.lineCap = "round";
-    context.setLineDash([segmentLength, gap]);
-    context.strokeRect(board.x, board.y, board.width, board.height);
     context.restore();
   }
 

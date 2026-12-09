@@ -40,12 +40,6 @@ export interface FoodTarget extends Point {
 
 export type GameEvent =
   | { type: "eat"; score: number; food: FoodTarget }
-  | {
-      type: "wrap";
-      direction: Direction;
-      x: number;
-      y: number;
-    }
   | { type: "game-over"; score: number };
 
 export type GesturePhase =

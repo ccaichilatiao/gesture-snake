@@ -22,6 +22,7 @@ describe("SnakeGame", () => {
 
     expect(before).toMatchObject({ x: 0.5, y: 0.55 });
     expect(after?.x).toBeGreaterThan(before?.x ?? 1);
+    expect(game.getSnapshot().speed).toBeCloseTo(0.18);
   });
 
   it("does not move directly backward when the pointer reverses", () => {
@@ -79,5 +80,21 @@ describe("SnakeGame", () => {
     expect(game.getSnapshot().trail.at(-1)?.x).toBeGreaterThan(
       before?.x ?? 1,
     );
+  });
+
+  it("ends the round instead of crossing the screen edge", () => {
+    const game = new SnakeGame({ rng: () => 0.5, initialSpeed: 0.24 });
+    game.start({ x: 0.8, y: 0.5 });
+
+    for (let frame = 0; frame < 240 && !game.getSnapshot().gameOver; frame += 1) {
+      game.update(16, { x: 0.8, y: 0.5 });
+    }
+
+    expect(game.getSnapshot().gameOver).toBe(true);
+    expect(
+      game.getSnapshot().trail.every(
+        (point) => point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1,
+      ),
+    ).toBe(true);
   });
 });

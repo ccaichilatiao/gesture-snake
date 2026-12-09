@@ -1,5 +1,4 @@
 import type {
-  Direction,
   FoodTarget,
   GameEvent,
   GameSnapshot,
@@ -24,11 +23,6 @@ interface SnakeGameOptions {
 const JOYSTICK_DEAD_ZONE = 0.075;
 const MAX_TARGET_TURN = (100 * Math.PI) / 180;
 const MAX_TURN_RATE = 2.35;
-
-function wrapUnit(value: number): number {
-  const wrapped = value % 1;
-  return wrapped < 0 ? wrapped + 1 : wrapped;
-}
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.max(minimum, Math.min(maximum, value));
@@ -74,9 +68,9 @@ export class SnakeGame {
     this.initialLength = options.initialLength ?? 0.32;
     this.lengthPerFood = options.lengthPerFood ?? 0.06;
     this.maximumLength = options.maximumLength ?? 0.86;
-    this.initialSpeed = options.initialSpeed ?? 0.12;
+    this.initialSpeed = options.initialSpeed ?? 0.18;
     this.speedPerFood = options.speedPerFood ?? 0.012;
-    this.maximumSpeed = options.maximumSpeed ?? 0.29;
+    this.maximumSpeed = options.maximumSpeed ?? 0.34;
     this.collisionDistance = options.collisionDistance ?? 0.018;
     this.collisionGracePoints = options.collisionGracePoints ?? 20;
     this.aspectRatio = options.aspectRatio ?? 1.5;
@@ -155,13 +149,21 @@ export class SnakeGame {
       (Math.cos(this.headingAngle) * travel) / this.aspectRatio;
     const rawY =
       this.headPoint.y + Math.sin(this.headingAngle) * travel;
-    const wrapped = rawX < 0 || rawX > 1 || rawY < 0 || rawY > 1;
+    const hitEdge = rawX < 0 || rawX > 1 || rawY < 0 || rawY > 1;
+
+    if (hitEdge) {
+      this.running = false;
+      this.gameOver = true;
+      events.push({ type: "game-over", score: this.score });
+      return events;
+    }
+
     const nextHead = {
-      x: wrapUnit(rawX),
-      y: wrapUnit(rawY),
+      x: rawX,
+      y: rawY,
     };
 
-    if (!wrapped && this.collidesWithTrail(nextHead)) {
+    if (this.collidesWithTrail(nextHead)) {
       this.running = false;
       this.gameOver = true;
       events.push({ type: "game-over", score: this.score });
@@ -170,17 +172,8 @@ export class SnakeGame {
 
     const previousHead = this.headPoint;
     this.headPoint = nextHead;
-    this.trail.push({ ...nextHead, breakBefore: wrapped });
-    if (!wrapped) {
-      this.pathLength += this.distance(previousHead, nextHead);
-    } else {
-      events.push({
-        type: "wrap",
-        direction: this.wrapDirection(previousHead, nextHead),
-        x: nextHead.x,
-        y: nextHead.y,
-      });
-    }
+    this.trail.push({ ...nextHead, breakBefore: false });
+    this.pathLength += this.distance(previousHead, nextHead);
     this.trimTrail();
 
     return this.checkFood(this.headPoint, events);
@@ -223,10 +216,16 @@ export class SnakeGame {
     this.trail = Array.from({ length: pointCount }, (_, index) => {
       const distanceBehind = 0.09 * (1 - index / (pointCount - 1));
       return {
-        x: wrapUnit(
+        x: clamp(
           head.x - (Math.cos(angle) * distanceBehind) / this.aspectRatio,
+          0.01,
+          0.99,
         ),
-        y: wrapUnit(head.y - Math.sin(angle) * distanceBehind),
+        y: clamp(
+          head.y - Math.sin(angle) * distanceBehind,
+          0.01,
+          0.99,
+        ),
         breakBefore: index === 0,
       };
     });
@@ -302,14 +301,5 @@ export class SnakeGame {
       (left.x - right.x) * this.aspectRatio,
       left.y - right.y,
     );
-  }
-
-  private wrapDirection(from: Point, to: Point): Direction {
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    if (Math.abs(dx) > Math.abs(dy)) {
-      return dx > 0 ? "right" : "left";
-    }
-    return dy > 0 ? "down" : "up";
   }
 }

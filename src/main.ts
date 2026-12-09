@@ -342,8 +342,6 @@ function handleGameEvents(events: GameEvent[], now: number): void {
       audio.eat();
       lastRenderedScore = -1;
       showToast(`+1 · 蛇变长 · 速度提升`);
-    } else if (event.type === "wrap") {
-      audio.wrap();
     } else if (event.type === "game-over") {
       finishRound(event);
     }
