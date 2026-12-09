@@ -446,6 +446,10 @@ function setCameraOpacity(percent: number): void {
   }
 }
 
+function syncGameAspect(): void {
+  game.setAspectRatio(window.innerWidth / Math.max(1, window.innerHeight));
+}
+
 function readCameraOpacity(): number {
   try {
     return Number(localStorage.getItem("gesture-snake-camera-opacity")) || 35;
@@ -570,7 +574,10 @@ function wireEvents(): void {
     setCameraOpacity(Number(cameraOpacity.value));
   });
 
-  window.addEventListener("resize", () => renderer.resize());
+  window.addEventListener("resize", () => {
+    renderer.resize();
+    syncGameAspect();
+  });
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && state === "playing") {
@@ -645,6 +652,7 @@ function wireEvents(): void {
 
 bestValue.textContent = formatScore(bestScore);
 setCameraOpacity(readCameraOpacity());
+syncGameAspect();
 app.dataset.state = state;
 wireEvents();
 requestAnimationFrame(updateLoop);

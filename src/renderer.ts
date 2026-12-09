@@ -272,7 +272,7 @@ export class GameRenderer {
     );
 
     this.drawFood(
-      { x: 0.91, y: 0.28, radius: 0.035 },
+      { x: 0.91, y: 0.28, radius: 0.014 },
       this.createBoard(),
     );
 
@@ -289,19 +289,15 @@ export class GameRenderer {
   }
 
   private createBoard(): Board {
-    const columns = 24;
-    const rows = 16;
-    const maxWidth = Math.min(this.width * 0.79, 1_080);
-    const maxHeight = Math.min(this.height * 0.7, 700);
-    const cell = Math.min(maxWidth / columns, maxHeight / rows);
-    const width = cell * columns;
-    const height = cell * rows;
+    const inset = Math.max(8, Math.min(this.width, this.height) * 0.012);
+    const width = Math.max(1, this.width - inset * 2);
+    const height = Math.max(1, this.height - inset * 2);
     return {
-      x: (this.width - width) / 2,
-      y: (this.height - height) / 2 + 22,
+      x: inset,
+      y: inset,
       width,
       height,
-      unit: cell,
+      unit: Math.min(width / 24, height / 16),
     };
   }
 
@@ -370,7 +366,7 @@ export class GameRenderer {
       runs.push(run);
     }
 
-    const snakeWidth = Math.max(13, board.unit * 0.68);
+    const snakeWidth = Math.max(13, board.unit * 0.5);
     for (const points of runs) {
       if (points.length > 1) {
         this.strokeSnakePath(points, snakeWidth, false);

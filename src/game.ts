@@ -54,7 +54,7 @@ export class SnakeGame {
   private readonly maximumSpeed: number;
   private readonly collisionDistance: number;
   private readonly collisionGracePoints: number;
-  private readonly aspectRatio: number;
+  private aspectRatio: number;
   private readonly foodRadius: number;
   private readonly rng: () => number;
 
@@ -62,7 +62,7 @@ export class SnakeGame {
   private headPoint: Point = { x: 0.5, y: 0.55 };
   private pathLength = 0;
   private targetLength: number;
-  private food: FoodTarget = { x: 0.75, y: 0.5, radius: 0.02 };
+  private food: FoodTarget = { x: 0.75, y: 0.5, radius: 0.014 };
   private score = 0;
   private speed: number;
   private headingAngle = 0;
@@ -80,7 +80,7 @@ export class SnakeGame {
     this.collisionDistance = options.collisionDistance ?? 0.018;
     this.collisionGracePoints = options.collisionGracePoints ?? 20;
     this.aspectRatio = options.aspectRatio ?? 1.5;
-    this.foodRadius = options.foodRadius ?? 0.02;
+    this.foodRadius = options.foodRadius ?? 0.014;
     this.rng = options.rng ?? Math.random;
     this.targetLength = this.initialLength;
     this.speed = this.initialSpeed;
@@ -197,6 +197,12 @@ export class SnakeGame {
       speed: this.speed,
       reverseBlocked: this.reverseBlocked,
     };
+  }
+
+  setAspectRatio(aspectRatio: number): void {
+    if (Number.isFinite(aspectRatio) && aspectRatio > 0.2) {
+      this.aspectRatio = aspectRatio;
+    }
   }
 
   private directionAngle(target: Point | null): number | null {
