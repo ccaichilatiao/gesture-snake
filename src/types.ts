@@ -26,6 +26,8 @@ export interface GameSnapshot {
   running: boolean;
   gameOver: boolean;
   targetLength: number;
+  speed: number;
+  reverseBlocked: boolean;
 }
 
 export interface TrailPoint extends Point {

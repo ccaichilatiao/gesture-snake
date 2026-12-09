@@ -274,8 +274,6 @@ export class GameRenderer {
     this.drawFood(
       { x: 0.91, y: 0.28, radius: 0.035 },
       this.createBoard(),
-      0.9 + Math.sin(now * 0.003) * 0.1,
-      now,
     );
 
     context.save();
@@ -346,8 +344,6 @@ export class GameRenderer {
     this.drawFood(
       snapshot.food,
       board,
-      1 + Math.sin(now * 0.005) * 0.11,
-      now,
     );
     context.restore();
   }
@@ -491,30 +487,20 @@ export class GameRenderer {
   private drawFood(
     food: FoodTarget,
     board: Board,
-    pulse: number,
-    now: number,
   ): void {
     const point = this.toBoard(board, food);
-    const radius = Math.max(8, food.radius * board.width);
+    const radius = Math.max(7, food.radius * board.width);
     const context = this.context;
 
     context.save();
     context.translate(point.x, point.y);
-    for (let ring = 0; ring < 2; ring += 1) {
-      const progress = (now * 0.0005 + ring * 0.5) % 1;
-      context.strokeStyle = `rgba(255, 174, 66, ${0.42 * (1 - progress)})`;
-      context.lineWidth = 1.3;
-      context.beginPath();
-      context.arc(0, 0, radius * (1.4 + progress * 1.9), 0, Math.PI * 2);
-      context.stroke();
-    }
-    context.shadowColor = FOOD;
-    context.shadowBlur = 26;
     context.fillStyle = FOOD;
+    context.strokeStyle = "rgba(255, 241, 191, 0.9)";
+    context.lineWidth = 1.5;
     context.beginPath();
-    context.arc(0, 0, radius * pulse, 0, Math.PI * 2);
+    context.arc(0, 0, radius, 0, Math.PI * 2);
     context.fill();
-    context.shadowBlur = 0;
+    context.stroke();
     context.fillStyle = "#fff1bf";
     context.beginPath();
     context.arc(

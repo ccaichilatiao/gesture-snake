@@ -1,67 +1,83 @@
 import { describe, expect, it } from "vitest";
 import { SnakeGame } from "./game";
 
+function advance(
+  game: SnakeGame,
+  target: { x: number; y: number } | null,
+  milliseconds: number,
+): void {
+  const frames = Math.ceil(milliseconds / 16);
+  for (let index = 0; index < frames; index += 1) {
+    game.update(16, target);
+  }
+}
+
 describe("SnakeGame", () => {
-  it("uses the fingertip as the newest trail point", () => {
+  it("moves automatically at its own speed", () => {
     const game = new SnakeGame({ rng: () => 0.5 });
-    game.start({ x: 0.5, y: 0.4 });
-    const snapshot = game.getSnapshot();
-
-    expect(snapshot.trail.at(-1)).toMatchObject({ x: 0.5, y: 0.4 });
-    expect(snapshot.trail.length).toBeGreaterThan(3);
-  });
-
-  it("follows a moving fingertip", () => {
-    const game = new SnakeGame({ rng: () => 0.5 });
-    game.start({ x: 0.3, y: 0.4 });
-    game.update({ x: 0.32, y: 0.4 });
-
-    expect(game.getSnapshot().trail.at(-1)).toMatchObject({
-      x: 0.32,
-      y: 0.4,
-    });
-  });
-
-  it("eats food, scores, and grows", () => {
-    const game = new SnakeGame({
-      pointSpacing: 0.001,
-      collisionGracePoints: 100,
-      rng: () => 0.5,
-    });
-    game.start({ x: 0.5, y: 0.5 });
-    const food = game.getSnapshot().food;
-    const before = game.getSnapshot().targetLength;
-    const events = game.update({ x: food.x, y: food.y });
-    const after = game.getSnapshot();
-
-    expect(events.some((event) => event.type === "eat")).toBe(true);
-    expect(after.score).toBe(1);
-    expect(after.targetLength).toBeGreaterThan(before);
-  });
-
-  it("marks a new trail run when the fingertip crosses opposite edges", () => {
-    const game = new SnakeGame({ rng: () => 0.5 });
-    game.start({ x: 0.02, y: 0.4 });
-    const events = game.update({ x: 0.98, y: 0.4 });
-    const snapshot = game.getSnapshot();
-
-    expect(events.some((event) => event.type === "wrap")).toBe(true);
-    expect(snapshot.trail.at(-1)?.breakBefore).toBe(true);
-  });
-
-  it("pauses and resumes the round", () => {
-    const game = new SnakeGame({ rng: () => 0.5 });
-    game.start({ x: 0.5, y: 0.5 });
-    game.pause();
+    game.start({ x: 0.8, y: 0.5 });
     const before = game.getSnapshot().trail.at(-1);
-    game.update({ x: 0.62, y: 0.5 });
+    advance(game, null, 160);
+    const after = game.getSnapshot().trail.at(-1);
+
+    expect(before).toMatchObject({ x: 0.5, y: 0.55 });
+    expect(after?.x).toBeGreaterThan(before?.x ?? 1);
+  });
+
+  it("does not move directly backward when the pointer reverses", () => {
+    const game = new SnakeGame({ rng: () => 0.5 });
+    game.start({ x: 0.8, y: 0.5 });
+    advance(game, null, 240);
+    const beforeReverse = game.getSnapshot().trail.at(-1);
+    advance(game, { x: 0.2, y: 0.5 }, 400);
+    const afterReverse = game.getSnapshot().trail.at(-1);
+
+    expect(afterReverse?.x).toBeGreaterThan(beforeReverse?.x ?? 1);
+    expect(game.getSnapshot().reverseBlocked).toBe(true);
+  });
+
+  it("increases length and speed after eating", () => {
+    let index = 0;
+    const randomPairs = [0.8125, 0.5];
+    const game = new SnakeGame({
+      rng: () => randomPairs[index++ % randomPairs.length],
+      collisionGracePoints: 60,
+    });
+    const food = game.getSnapshot().food;
+    const offsetX = food.x - 0.5;
+    const offsetY = food.y - 0.55;
+    const target = {
+      x: 0.5 + offsetX * 0.6,
+      y: 0.5 + offsetY * 0.6,
+    };
+    game.start(target);
+    const initialSpeed = game.getSnapshot().speed;
+    for (
+      let frame = 0;
+      frame < 240 && game.getSnapshot().score === 0;
+      frame += 1
+    ) {
+      game.update(16, target);
+    }
+
+    const snapshot = game.getSnapshot();
+    expect(snapshot.score).toBe(1);
+    expect(snapshot.targetLength).toBeGreaterThan(0.32);
+    expect(snapshot.speed).toBeGreaterThan(initialSpeed);
+  });
+
+  it("pauses and resumes without moving while paused", () => {
+    const game = new SnakeGame({ rng: () => 0.5 });
+    game.start({ x: 0.8, y: 0.5 });
+    const before = game.getSnapshot().trail.at(-1);
+    game.pause();
+    advance(game, { x: 0.8, y: 0.5 }, 160);
     expect(game.getSnapshot().trail.at(-1)).toEqual(before);
 
     game.resume();
-    game.update({ x: 0.62, y: 0.5 });
-    expect(game.getSnapshot().trail.at(-1)).toMatchObject({
-      x: 0.62,
-      y: 0.5,
-    });
+    advance(game, { x: 0.8, y: 0.5 }, 160);
+    expect(game.getSnapshot().trail.at(-1)?.x).toBeGreaterThan(
+      before?.x ?? 1,
+    );
   });
 });

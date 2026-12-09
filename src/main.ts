@@ -4,7 +4,6 @@ import { CameraService } from "./camera";
 import { SnakeGame } from "./game";
 import { GestureController } from "./gesture-controller";
 import { drawHandOverlay, HandTracker } from "./hand-tracker";
-import { fingerTipToBoard } from "./pointer-mapper";
 import { GameRenderer } from "./renderer";
 import type {
   Direction,
@@ -87,7 +86,6 @@ let latestGesture: GestureFrame = gestureController.update([], performance.now()
 let lastFrameAt = performance.now();
 let lastRenderedScore = -1;
 let smoothedFinger: Point | null = null;
-let keyboardPoint: Point = { x: 0.5, y: 0.5 };
 const pressedDirections = new Set<Direction>();
 let gameOverDeadline = 0;
 let toastTimer = 0;
@@ -167,7 +165,10 @@ function fingerTip(hand: TrackedHand | undefined): Point | null {
   if (!tip) {
     return null;
   }
-  return fingerTipToBoard({ x: 1 - tip.x, y: tip.y });
+  return {
+    x: Math.max(0, Math.min(1, 1 - tip.x)),
+    y: Math.max(0, Math.min(1, tip.y)),
+  };
 }
 
 function controlFingerTip(): Point | null {
@@ -198,18 +199,55 @@ function smoothFingerPoint(point: Point): Point {
   return smoothedFinger;
 }
 
-function beginRound(mode: InputMode, startPoint?: Point): void {
-  const point =
-    startPoint ??
-    (mode === "gesture"
-      ? (controlFingerTip() ?? { x: 0.5, y: 0.5 })
-      : keyboardPoint);
-  game.reset();
-  game.start(point);
-  inputMode = mode;
-  if (mode === "keyboard") {
-    keyboardPoint = { ...point };
+function keyboardTarget(): Point | null {
+  let directionX = 0;
+  let directionY = 0;
+  if (pressedDirections.has("left")) {
+    directionX -= 1;
   }
+  if (pressedDirections.has("right")) {
+    directionX += 1;
+  }
+  if (pressedDirections.has("up")) {
+    directionY -= 1;
+  }
+  if (pressedDirections.has("down")) {
+    directionY += 1;
+  }
+  if (directionX === 0 && directionY === 0) {
+    return null;
+  }
+
+  const magnitude = Math.hypot(directionX, directionY);
+  return {
+    x: 0.5 + (directionX / magnitude) * 0.3,
+    y: 0.5 + (directionY / magnitude) * 0.3,
+  };
+}
+
+function targetForDirection(direction: Direction): Point {
+  const vectors: Record<Direction, Point> = {
+    up: { x: 0, y: -1 },
+    down: { x: 0, y: 1 },
+    left: { x: -1, y: 0 },
+    right: { x: 1, y: 0 },
+  };
+  const vector = vectors[direction];
+  return {
+    x: 0.5 + vector.x * 0.3,
+    y: 0.5 + vector.y * 0.3,
+  };
+}
+
+function beginRound(mode: InputMode, startTarget?: Point | null): void {
+  const target =
+    startTarget ??
+    (mode === "gesture"
+      ? controlFingerTip()
+      : keyboardTarget());
+  game.reset();
+  game.start(target);
+  inputMode = mode;
   pauseReason = null;
   pauseOverlay.hidden = true;
   gameOverOverlay.hidden = true;
@@ -218,7 +256,7 @@ function beginRound(mode: InputMode, startPoint?: Point): void {
   void audio.unlock().then(() => audio.start());
   showToast(
     mode === "gesture"
-      ? "食指尖已连接 · 移动手指拖动蛇身"
+      ? "食指尖已连接 · 自动巡航"
       : "键盘控制已接管",
   );
 }
@@ -245,8 +283,6 @@ function resumeRoundWithKeyboard(): void {
     return;
   }
   inputMode = "keyboard";
-  keyboardPoint =
-    game.getSnapshot().trail.at(-1) ?? keyboardPoint;
   pauseReason = null;
   pauseOverlay.hidden = true;
   game.resume();
@@ -266,7 +302,7 @@ function finishRound(event: Extract<GameEvent, { type: "game-over" }>): void {
   resultMessage.textContent =
     event.score > 0
       ? "能量已记录。再试一次，让蛇更长。"
-      : "先把一只手放到画面中央，再用食指尖拖动蛇身。";
+      : "先把一只手放到画面中央，再用食指尖选择转向。";
   audio.gameOver();
 }
 
@@ -309,7 +345,7 @@ function handleGameEvents(events: GameEvent[], now: number): void {
     if (event.type === "eat") {
       audio.eat();
       lastRenderedScore = -1;
-      showToast(`+1 · ${formatScore(event.score)} 能量`);
+      showToast(`+1 · 蛇变长 · 速度提升`);
     } else if (event.type === "wrap") {
       audio.wrap();
     } else if (event.type === "game-over") {
@@ -339,7 +375,7 @@ function updateGestureUi(frame: GestureFrame, now: number): void {
   } else if (frame.phase === "locking") {
     hint = `保持手掌 · ${Math.round(frame.progress * 100)}%`;
   } else if (frame.phase === "active") {
-    hint = "食指尖就是蛇头 · 移动手指拖动蛇身";
+    hint = "食指尖选择方向 · 蛇自动前进";
   } else if (frame.phase === "suspended") {
     hint = "手部暂时丢失 · 蛇会停在当前位置";
   } else if (frame.phase === "relock") {
@@ -416,45 +452,6 @@ function showToast(message: string): void {
   }, 1_500);
 }
 
-function updateKeyboardPoint(deltaMs: number): void {
-  let directionX = 0;
-  let directionY = 0;
-  if (pressedDirections.has("left")) {
-    directionX -= 1;
-  }
-  if (pressedDirections.has("right")) {
-    directionX += 1;
-  }
-  if (pressedDirections.has("up")) {
-    directionY -= 1;
-  }
-  if (pressedDirections.has("down")) {
-    directionY += 1;
-  }
-
-  const magnitude = Math.hypot(directionX, directionY);
-  if (magnitude === 0) {
-    return;
-  }
-
-  const speed = 0.42;
-  keyboardPoint.x +=
-    (directionX / magnitude) * speed * (deltaMs / 1_000);
-  keyboardPoint.y +=
-    (directionY / magnitude) * speed * (deltaMs / 1_000);
-
-  if (keyboardPoint.x < 0) {
-    keyboardPoint.x += 1;
-  } else if (keyboardPoint.x > 1) {
-    keyboardPoint.x -= 1;
-  }
-  if (keyboardPoint.y < 0) {
-    keyboardPoint.y += 1;
-  } else if (keyboardPoint.y > 1) {
-    keyboardPoint.y -= 1;
-  }
-}
-
 function updateLoop(timestamp: number): void {
   const deltaMs = Math.min(50, timestamp - lastFrameAt);
   lastFrameAt = timestamp;
@@ -499,13 +496,18 @@ function updateLoop(timestamp: number): void {
     if (inputMode === "gesture") {
       const tip = controlFingerTip();
       if (tip) {
-        events = game.update(smoothFingerPoint(tip));
+        events = game.update(
+          deltaMs,
+          smoothFingerPoint(tip),
+        );
       }
     } else {
-      updateKeyboardPoint(deltaMs);
-      events = game.update(keyboardPoint);
+      events = game.update(deltaMs, keyboardTarget());
     }
     handleGameEvents(events, timestamp);
+    if (state === "playing" && game.getSnapshot().reverseBlocked) {
+      playHintText.textContent = "不能直接反向 · 请从侧面绕过去";
+    }
   }
 
   if (state === "gameover") {
@@ -584,7 +586,7 @@ function wireEvents(): void {
         state === "waiting" ||
         state === "gameover"
       ) {
-        beginRound("keyboard", keyboardPoint);
+        beginRound("keyboard", targetForDirection(direction));
       }
       pressedDirections.add(direction);
       return;
