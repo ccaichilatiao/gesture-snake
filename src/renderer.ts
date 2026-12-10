@@ -33,10 +33,11 @@ interface RenderOptions {
   deltaMs: number;
 }
 
-const SNAKE_HEAD = "#dcff55";
-const SNAKE_MID = "#54f0be";
-const SNAKE_TAIL = "#2edcf2";
-const FOOD = "#ffae42";
+const SNAKE_HEAD = "#b8ed19";
+const SNAKE_MID = "#00a89c";
+const SNAKE_TAIL = "#007c9b";
+const SNAKE_OUTLINE = "#083a42";
+const FOOD = "#ff8a2d";
 
 export class GameRenderer {
   private readonly context: CanvasRenderingContext2D;
@@ -153,9 +154,9 @@ export class GameRenderer {
     context.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
     const base = context.createLinearGradient(0, 0, this.width, this.height);
-    base.addColorStop(0, "#02070d");
-    base.addColorStop(0.58, "#04121b");
-    base.addColorStop(1, "#020a11");
+    base.addColorStop(0, "#edf4f3");
+    base.addColorStop(0.58, "#e2ecec");
+    base.addColorStop(1, "#f4f7f4");
     context.fillStyle = base;
     context.fillRect(0, 0, this.width, this.height);
 
@@ -167,13 +168,13 @@ export class GameRenderer {
       this.height * 0.35,
       this.width * 0.55,
     );
-    glow.addColorStop(0, "rgba(38, 223, 255, 0.1)");
-    glow.addColorStop(0.45, "rgba(20, 90, 120, 0.035)");
+    glow.addColorStop(0, "rgba(0, 166, 188, 0.09)");
+    glow.addColorStop(0.45, "rgba(0, 113, 136, 0.035)");
     glow.addColorStop(1, "rgba(0, 0, 0, 0)");
     context.fillStyle = glow;
     context.fillRect(0, 0, this.width, this.height);
 
-    context.strokeStyle = "rgba(73, 220, 244, 0.035)";
+    context.strokeStyle = "rgba(21, 91, 105, 0.075)";
     context.lineWidth = 1;
     for (let x = 0; x < this.width; x += 54) {
       context.beginPath();
@@ -196,8 +197,8 @@ export class GameRenderer {
       this.height * 0.5,
       this.width * 0.72,
     );
-    vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-    vignette.addColorStop(1, "rgba(0, 0, 0, 0.46)");
+    vignette.addColorStop(0, "rgba(255, 255, 255, 0)");
+    vignette.addColorStop(1, "rgba(199, 220, 221, 0.24)");
     context.fillStyle = vignette;
     context.fillRect(0, 0, this.width, this.height);
   }
@@ -208,7 +209,7 @@ export class GameRenderer {
     const centerY = this.height * 0.45;
 
     context.save();
-    context.strokeStyle = "rgba(55, 236, 255, 0.075)";
+    context.strokeStyle = "rgba(16, 100, 118, 0.11)";
     context.lineWidth = 1;
     for (let index = 0; index < 3; index += 1) {
       context.beginPath();
@@ -223,7 +224,7 @@ export class GameRenderer {
     }
 
     const angle = now * 0.00014;
-    context.fillStyle = "rgba(200, 255, 77, 0.42)";
+    context.fillStyle = "rgba(18, 112, 127, 0.46)";
     context.beginPath();
     context.arc(
       centerX + Math.cos(angle) * this.width * 0.28,
@@ -271,7 +272,7 @@ export class GameRenderer {
 
     context.save();
     context.globalAlpha = 0.42;
-    context.fillStyle = "#d6ffe2";
+    context.fillStyle = "rgba(11, 57, 66, 0.58)";
     context.font = '600 11px "Avenir Next", sans-serif';
     context.fillText(
       "NEURAL PATH / LIVE",
@@ -300,18 +301,18 @@ export class GameRenderer {
   ): void {
     const context = this.context;
     context.save();
-    context.shadowColor = "rgba(55, 236, 255, 0.12)";
+    context.shadowColor = "rgba(12, 80, 90, 0.12)";
     context.shadowBlur = 36;
-    context.fillStyle = "rgba(2, 10, 18, 0.76)";
+    context.fillStyle = "rgba(244, 249, 247, 0.58)";
     context.beginPath();
     context.roundRect(board.x, board.y, board.width, board.height, 24);
     context.fill();
     context.shadowBlur = 0;
-    context.strokeStyle = "rgba(55, 236, 255, 0.22)";
+    context.strokeStyle = "rgba(8, 77, 88, 0.28)";
     context.lineWidth = 1.2;
     context.stroke();
 
-    context.strokeStyle = "rgba(55, 220, 245, 0.035)";
+    context.strokeStyle = "rgba(15, 92, 105, 0.08)";
     context.lineWidth = 1;
     for (let column = 1; column < 24; column += 1) {
       const x = board.x + column * board.unit;
@@ -407,11 +408,11 @@ export class GameRenderer {
     }
     path.lineTo(points[points.length - 1].x, points[points.length - 1].y);
 
-    context.shadowColor = SNAKE_MID;
-    context.shadowBlur = idle ? 30 : 20;
-    context.globalAlpha = idle ? 0.25 : 0.38;
-    context.strokeStyle = SNAKE_MID;
-    context.lineWidth = width * 1.95;
+    context.shadowColor = "rgba(4, 42, 49, 0.2)";
+    context.shadowBlur = idle ? 18 : 12;
+    context.globalAlpha = idle ? 0.58 : 0.92;
+    context.strokeStyle = SNAKE_OUTLINE;
+    context.lineWidth = width * 1.42;
     context.stroke(path);
 
     const gradient = context.createLinearGradient(
@@ -428,9 +429,9 @@ export class GameRenderer {
     context.strokeStyle = gradient;
     context.lineWidth = width;
     context.stroke(path);
-    context.globalAlpha = idle ? 0.2 : 0.38;
-    context.strokeStyle = "#efffe8";
-    context.lineWidth = Math.max(2, width * 0.17);
+    context.globalAlpha = idle ? 0.25 : 0.46;
+    context.strokeStyle = "#f8fff3";
+    context.lineWidth = Math.max(1.5, width * 0.12);
     context.stroke(path);
     context.restore();
   }
@@ -445,13 +446,16 @@ export class GameRenderer {
     context.save();
     context.translate(point.x, point.y);
     context.rotate(angle);
-    context.shadowColor = SNAKE_HEAD;
-    context.shadowBlur = 22;
+    context.shadowColor = "rgba(7, 44, 51, 0.28)";
+    context.shadowBlur = 10;
     context.fillStyle = SNAKE_HEAD;
     context.beginPath();
     context.arc(0, 0, radius, 0, Math.PI * 2);
     context.fill();
     context.shadowBlur = 0;
+    context.strokeStyle = SNAKE_OUTLINE;
+    context.lineWidth = 2;
+    context.stroke();
 
     const blink = Math.sin(now * 0.0023) > 0.985 ? 0.2 : 1;
     context.fillStyle = "#09211b";
@@ -482,8 +486,8 @@ export class GameRenderer {
     context.save();
     context.translate(point.x, point.y);
     context.fillStyle = FOOD;
-    context.strokeStyle = "rgba(255, 241, 191, 0.9)";
-    context.lineWidth = 1.5;
+    context.strokeStyle = SNAKE_OUTLINE;
+    context.lineWidth = 2;
     context.beginPath();
     context.arc(0, 0, radius, 0, Math.PI * 2);
     context.fill();

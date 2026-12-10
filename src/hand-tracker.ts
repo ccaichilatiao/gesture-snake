@@ -244,14 +244,14 @@ export function drawHandOverlay(
 
   for (const hand of hands) {
     const isControl = hand.id === controlHandId;
-    const guideColor = isControl ? "#ff2bd6" : "rgba(210, 230, 225, 0.45)";
-    const boneColor = isControl ? "#fffdf5" : "rgba(227, 238, 233, 0.55)";
+    const guideColor = isControl ? "#e9009c" : "rgba(48, 76, 84, 0.46)";
+    const boneColor = isControl ? "#071a20" : "rgba(20, 54, 64, 0.55)";
     const point = (index: number) => ({
       x: offsetX + (1 - hand.landmarks[index].x) * drawWidth,
       y: offsetY + hand.landmarks[index].y * drawHeight,
     });
 
-    context.strokeStyle = "rgba(3, 10, 8, 0.88)";
+    context.strokeStyle = "rgba(255, 255, 255, 0.92)";
     context.lineWidth = isControl ? 5.5 : 3.8;
     context.lineCap = "round";
     for (const [start, end] of HAND_CONNECTIONS) {
@@ -296,6 +296,10 @@ export function drawHandOverlay(
       context.beginPath();
       context.arc(fingertip.x, fingertip.y, 9, 0, Math.PI * 2);
       context.stroke();
+      context.fillStyle = "#fffdf6";
+      context.beginPath();
+      context.arc(fingertip.x, fingertip.y, 12, 0, Math.PI * 2);
+      context.fill();
       context.fillStyle = guideColor;
       context.beginPath();
       context.arc(fingertip.x, fingertip.y, 3, 0, Math.PI * 2);
