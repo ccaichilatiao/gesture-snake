@@ -83,6 +83,10 @@ let latestGesture: GestureFrame = gestureController.update([], performance.now()
 let lastFrameAt = performance.now();
 let lastRenderedScore = -1;
 let smoothedFinger: Point | null = null;
+let lastSteeringTarget: Point | null = null;
+let lastSteeringAt = 0;
+let trackingInterrupted = false;
+let steeringReadyAt = 0;
 const pressedDirections = new Set<Direction>();
 let gameOverDeadline = 0;
 let toastTimer = 0;
@@ -241,6 +245,10 @@ function beginRound(mode: InputMode, startTarget?: Point | null): void {
   game.reset();
   game.start(target);
   inputMode = mode;
+  trackingInterrupted = false;
+  steeringReadyAt = 0;
+  lastSteeringTarget = null;
+  lastSteeringAt = 0;
   pauseReason = null;
   pauseOverlay.hidden = true;
   gameOverOverlay.hidden = true;
@@ -259,6 +267,10 @@ function pauseRound(reason: "gesture" | "manual"): void {
     return;
   }
   pauseReason = reason;
+  if (reason === "gesture") {
+    smoothedFinger = null;
+    trackingInterrupted = true;
+  }
   game.pause();
   setState("paused");
   pauseTitle.textContent =
@@ -303,6 +315,10 @@ function resetToWaiting(): void {
   game.reset();
   gestureController.reset();
   smoothedFinger = null;
+  lastSteeringTarget = null;
+  lastSteeringAt = 0;
+  trackingInterrupted = false;
+  steeringReadyAt = 0;
   gameOverOverlay.hidden = false;
   pauseOverlay.hidden = true;
   pauseReason = null;
@@ -476,6 +492,19 @@ function updateLoop(timestamp: number): void {
     const frame = gestureController.update(latestHands, timestamp);
     updateGestureUi(frame, timestamp);
 
+    const trackingUncertain =
+      frame.phase === "suspended" ||
+      frame.phase === "relock" ||
+      frame.overlap;
+    if (trackingUncertain) {
+      smoothedFinger = null;
+      trackingInterrupted = true;
+    } else if (frame.phase === "active" && trackingInterrupted) {
+      smoothedFinger = controlFingerTip();
+      steeringReadyAt = timestamp + 80;
+      trackingInterrupted = false;
+    }
+
     if (state === "waiting" && frame.phase === "active") {
       beginRound("gesture", controlFingerTip() ?? undefined);
     } else if (
@@ -510,11 +539,20 @@ function updateLoop(timestamp: number): void {
     let events: GameEvent[] = [];
     if (inputMode === "gesture") {
       const tip = controlFingerTip();
-      if (tip) {
-        events = game.update(
-          deltaMs,
-          smoothFingerPoint(tip),
-        );
+      let steeringTarget: Point | null = null;
+      if (tip && !latestGesture.overlap) {
+        steeringTarget = smoothFingerPoint(tip);
+        lastSteeringTarget = steeringTarget;
+        lastSteeringAt = timestamp;
+      } else if (
+        lastSteeringTarget &&
+        timestamp - lastSteeringAt <= 120
+      ) {
+        steeringTarget = lastSteeringTarget;
+      }
+
+      if (steeringTarget && timestamp >= steeringReadyAt) {
+        events = game.update(deltaMs, steeringTarget);
       }
     } else {
       events = game.update(deltaMs, keyboardTarget());

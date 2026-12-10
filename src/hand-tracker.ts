@@ -244,14 +244,27 @@ export function drawHandOverlay(
 
   for (const hand of hands) {
     const isControl = hand.id === controlHandId;
-    const color = isControl ? "#c8ff4d" : "rgba(210, 230, 225, 0.42)";
+    const guideColor = isControl ? "#ff2bd6" : "rgba(210, 230, 225, 0.45)";
+    const boneColor = isControl ? "#fffdf5" : "rgba(227, 238, 233, 0.55)";
     const point = (index: number) => ({
       x: offsetX + (1 - hand.landmarks[index].x) * drawWidth,
       y: offsetY + hand.landmarks[index].y * drawHeight,
     });
 
-    context.strokeStyle = color;
-    context.lineWidth = isControl ? 2.2 : 1.2;
+    context.strokeStyle = "rgba(3, 10, 8, 0.88)";
+    context.lineWidth = isControl ? 5.5 : 3.8;
+    context.lineCap = "round";
+    for (const [start, end] of HAND_CONNECTIONS) {
+      const from = point(start);
+      const to = point(end);
+      context.beginPath();
+      context.moveTo(from.x, from.y);
+      context.lineTo(to.x, to.y);
+      context.stroke();
+    }
+
+    context.strokeStyle = boneColor;
+    context.lineWidth = isControl ? 2.6 : 1.4;
     context.lineCap = "round";
     for (const [start, end] of HAND_CONNECTIONS) {
       const from = point(start);
@@ -264,13 +277,12 @@ export function drawHandOverlay(
 
     for (let index = 0; index < hand.landmarks.length; index += 1) {
       const landmark = point(index);
-      context.fillStyle =
-        index === 9 ? color : isControl ? "rgba(200, 255, 77, 0.72)" : color;
+      context.fillStyle = guideColor;
       context.beginPath();
       context.arc(
         landmark.x,
         landmark.y,
-        index === 9 ? 5 : isControl ? 2.3 : 1.7,
+        index === 9 ? 5.5 : isControl ? 3 : 2,
         0,
         Math.PI * 2,
       );
@@ -279,14 +291,14 @@ export function drawHandOverlay(
 
     if (isControl) {
       const fingertip = point(8);
-      context.strokeStyle = "#f3ffd6";
-      context.lineWidth = 1.5;
+      context.strokeStyle = "#ffffff";
+      context.lineWidth = 2;
       context.beginPath();
-      context.arc(fingertip.x, fingertip.y, 8, 0, Math.PI * 2);
+      context.arc(fingertip.x, fingertip.y, 9, 0, Math.PI * 2);
       context.stroke();
-      context.fillStyle = "#c8ff4d";
+      context.fillStyle = guideColor;
       context.beginPath();
-      context.arc(fingertip.x, fingertip.y, 2.4, 0, Math.PI * 2);
+      context.arc(fingertip.x, fingertip.y, 3, 0, Math.PI * 2);
       context.fill();
     }
   }
