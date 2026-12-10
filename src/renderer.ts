@@ -33,11 +33,73 @@ interface RenderOptions {
   deltaMs: number;
 }
 
-const SNAKE_HEAD = "#b8ed19";
-const SNAKE_MID = "#00a89c";
-const SNAKE_TAIL = "#007c9b";
-const SNAKE_OUTLINE = "#083a42";
-const FOOD = "#ff8a2d";
+export type ThemeName = "light" | "dark";
+
+interface RenderPalette {
+  snakeHead: string;
+  snakeMid: string;
+  snakeTail: string;
+  snakeOutline: string;
+  food: string;
+  background: [string, string, string];
+  glowCore: string;
+  glowMid: string;
+  grid: string;
+  vignette: string;
+  orbit: string;
+  orbitDot: string;
+  label: string;
+  boardFill: string;
+  boardShadow: string;
+  boardBorder: string;
+  boardGrid: string;
+  snakeHighlight: string;
+  foodHighlight: string;
+}
+
+const LIGHT_PALETTE: RenderPalette = {
+  snakeHead: "#b8ed19",
+  snakeMid: "#00a89c",
+  snakeTail: "#007c9b",
+  snakeOutline: "#083a42",
+  food: "#ff8a2d",
+  background: ["#edf4f3", "#e2ecec", "#f4f7f4"],
+  glowCore: "rgba(0, 166, 188, 0.09)",
+  glowMid: "rgba(0, 113, 136, 0.035)",
+  grid: "rgba(21, 91, 105, 0.075)",
+  vignette: "rgba(199, 220, 221, 0.24)",
+  orbit: "rgba(16, 100, 118, 0.11)",
+  orbitDot: "rgba(18, 112, 127, 0.46)",
+  label: "rgba(11, 57, 66, 0.58)",
+  boardFill: "rgba(244, 249, 247, 0.58)",
+  boardShadow: "rgba(12, 80, 90, 0.12)",
+  boardBorder: "rgba(8, 77, 88, 0.28)",
+  boardGrid: "rgba(15, 92, 105, 0.08)",
+  snakeHighlight: "#f8fff3",
+  foodHighlight: "#fff1bf",
+};
+
+const DARK_PALETTE: RenderPalette = {
+  snakeHead: "#dcff55",
+  snakeMid: "#54f0be",
+  snakeTail: "#2edcf2",
+  snakeOutline: "#020e12",
+  food: "#ff9b3b",
+  background: ["#02070d", "#04121b", "#020a11"],
+  glowCore: "rgba(38, 223, 255, 0.1)",
+  glowMid: "rgba(20, 90, 120, 0.035)",
+  grid: "rgba(73, 220, 244, 0.055)",
+  vignette: "rgba(0, 0, 0, 0.44)",
+  orbit: "rgba(55, 236, 255, 0.075)",
+  orbitDot: "rgba(200, 255, 77, 0.48)",
+  label: "rgba(214, 255, 226, 0.42)",
+  boardFill: "rgba(2, 10, 18, 0.76)",
+  boardShadow: "rgba(55, 236, 255, 0.12)",
+  boardBorder: "rgba(55, 236, 255, 0.24)",
+  boardGrid: "rgba(55, 220, 245, 0.035)",
+  snakeHighlight: "#effff7",
+  foodHighlight: "#fff1bf",
+};
 
 export class GameRenderer {
   private readonly context: CanvasRenderingContext2D;
@@ -50,6 +112,7 @@ export class GameRenderer {
   private lastBoard: Board | null = null;
   private shakeUntil = 0;
   private shakeStrength = 0;
+  private palette = LIGHT_PALETTE;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     const context = canvas.getContext("2d");
@@ -74,6 +137,11 @@ export class GameRenderer {
     this.paintBackground();
   }
 
+  setTheme(theme: ThemeName): void {
+    this.palette = theme === "dark" ? DARK_PALETTE : LIGHT_PALETTE;
+    this.paintBackground();
+  }
+
   emit(event: GameEvent, now: number): void {
     if (!this.lastBoard) {
       return;
@@ -84,7 +152,7 @@ export class GameRenderer {
       this.spawnBurst(
         this.toBoard(board, event.food),
         22,
-        [SNAKE_HEAD, FOOD, "#ffffff"],
+        [this.palette.snakeHead, this.palette.food, "#ffffff"],
         2.1,
       );
     } else if (event.type === "game-over") {
@@ -94,7 +162,7 @@ export class GameRenderer {
           y: board.y + board.height / 2,
         },
         44,
-        [FOOD, "#ff6f59", "#ffffff"],
+        [this.palette.food, "#ff6f59", "#ffffff"],
         3.4,
       );
       this.shakeUntil = now + 320;
@@ -154,9 +222,9 @@ export class GameRenderer {
     context.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
     const base = context.createLinearGradient(0, 0, this.width, this.height);
-    base.addColorStop(0, "#edf4f3");
-    base.addColorStop(0.58, "#e2ecec");
-    base.addColorStop(1, "#f4f7f4");
+    base.addColorStop(0, this.palette.background[0]);
+    base.addColorStop(0.58, this.palette.background[1]);
+    base.addColorStop(1, this.palette.background[2]);
     context.fillStyle = base;
     context.fillRect(0, 0, this.width, this.height);
 
@@ -168,13 +236,13 @@ export class GameRenderer {
       this.height * 0.35,
       this.width * 0.55,
     );
-    glow.addColorStop(0, "rgba(0, 166, 188, 0.09)");
-    glow.addColorStop(0.45, "rgba(0, 113, 136, 0.035)");
+    glow.addColorStop(0, this.palette.glowCore);
+    glow.addColorStop(0.45, this.palette.glowMid);
     glow.addColorStop(1, "rgba(0, 0, 0, 0)");
     context.fillStyle = glow;
     context.fillRect(0, 0, this.width, this.height);
 
-    context.strokeStyle = "rgba(21, 91, 105, 0.075)";
+    context.strokeStyle = this.palette.grid;
     context.lineWidth = 1;
     for (let x = 0; x < this.width; x += 54) {
       context.beginPath();
@@ -198,7 +266,7 @@ export class GameRenderer {
       this.width * 0.72,
     );
     vignette.addColorStop(0, "rgba(255, 255, 255, 0)");
-    vignette.addColorStop(1, "rgba(199, 220, 221, 0.24)");
+    vignette.addColorStop(1, this.palette.vignette);
     context.fillStyle = vignette;
     context.fillRect(0, 0, this.width, this.height);
   }
@@ -209,7 +277,7 @@ export class GameRenderer {
     const centerY = this.height * 0.45;
 
     context.save();
-    context.strokeStyle = "rgba(16, 100, 118, 0.11)";
+    context.strokeStyle = this.palette.orbit;
     context.lineWidth = 1;
     for (let index = 0; index < 3; index += 1) {
       context.beginPath();
@@ -224,7 +292,7 @@ export class GameRenderer {
     }
 
     const angle = now * 0.00014;
-    context.fillStyle = "rgba(18, 112, 127, 0.46)";
+    context.fillStyle = this.palette.orbitDot;
     context.beginPath();
     context.arc(
       centerX + Math.cos(angle) * this.width * 0.28,
@@ -272,7 +340,7 @@ export class GameRenderer {
 
     context.save();
     context.globalAlpha = 0.42;
-    context.fillStyle = "rgba(11, 57, 66, 0.58)";
+    context.fillStyle = this.palette.label;
     context.font = '600 11px "Avenir Next", sans-serif';
     context.fillText(
       "NEURAL PATH / LIVE",
@@ -301,18 +369,18 @@ export class GameRenderer {
   ): void {
     const context = this.context;
     context.save();
-    context.shadowColor = "rgba(12, 80, 90, 0.12)";
+    context.shadowColor = this.palette.boardShadow;
     context.shadowBlur = 36;
-    context.fillStyle = "rgba(244, 249, 247, 0.58)";
+    context.fillStyle = this.palette.boardFill;
     context.beginPath();
     context.roundRect(board.x, board.y, board.width, board.height, 24);
     context.fill();
     context.shadowBlur = 0;
-    context.strokeStyle = "rgba(8, 77, 88, 0.28)";
+    context.strokeStyle = this.palette.boardBorder;
     context.lineWidth = 1.2;
     context.stroke();
 
-    context.strokeStyle = "rgba(15, 92, 105, 0.08)";
+    context.strokeStyle = this.palette.boardGrid;
     context.lineWidth = 1;
     for (let column = 1; column < 24; column += 1) {
       const x = board.x + column * board.unit;
@@ -411,7 +479,7 @@ export class GameRenderer {
     context.shadowColor = "rgba(4, 42, 49, 0.2)";
     context.shadowBlur = idle ? 18 : 12;
     context.globalAlpha = idle ? 0.58 : 0.92;
-    context.strokeStyle = SNAKE_OUTLINE;
+    context.strokeStyle = this.palette.snakeOutline;
     context.lineWidth = width * 1.42;
     context.stroke(path);
 
@@ -421,16 +489,16 @@ export class GameRenderer {
       points[points.length - 1].x,
       points[points.length - 1].y,
     );
-    gradient.addColorStop(0, SNAKE_HEAD);
-    gradient.addColorStop(0.55, SNAKE_MID);
-    gradient.addColorStop(1, SNAKE_TAIL);
+    gradient.addColorStop(0, this.palette.snakeHead);
+    gradient.addColorStop(0.55, this.palette.snakeMid);
+    gradient.addColorStop(1, this.palette.snakeTail);
     context.shadowBlur = 0;
     context.globalAlpha = idle ? 0.72 : 1;
     context.strokeStyle = gradient;
     context.lineWidth = width;
     context.stroke(path);
     context.globalAlpha = idle ? 0.25 : 0.46;
-    context.strokeStyle = "#f8fff3";
+    context.strokeStyle = this.palette.snakeHighlight;
     context.lineWidth = Math.max(1.5, width * 0.12);
     context.stroke(path);
     context.restore();
@@ -448,12 +516,12 @@ export class GameRenderer {
     context.rotate(angle);
     context.shadowColor = "rgba(7, 44, 51, 0.28)";
     context.shadowBlur = 10;
-    context.fillStyle = SNAKE_HEAD;
+    context.fillStyle = this.palette.snakeHead;
     context.beginPath();
     context.arc(0, 0, radius, 0, Math.PI * 2);
     context.fill();
     context.shadowBlur = 0;
-    context.strokeStyle = SNAKE_OUTLINE;
+    context.strokeStyle = this.palette.snakeOutline;
     context.lineWidth = 2;
     context.stroke();
 
@@ -485,14 +553,14 @@ export class GameRenderer {
 
     context.save();
     context.translate(point.x, point.y);
-    context.fillStyle = FOOD;
-    context.strokeStyle = SNAKE_OUTLINE;
+    context.fillStyle = this.palette.food;
+    context.strokeStyle = this.palette.snakeOutline;
     context.lineWidth = 2;
     context.beginPath();
     context.arc(0, 0, radius, 0, Math.PI * 2);
     context.fill();
     context.stroke();
-    context.fillStyle = "#fff1bf";
+    context.fillStyle = this.palette.foodHighlight;
     context.beginPath();
     context.arc(
       -radius * 0.28,

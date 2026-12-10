@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -60,6 +60,15 @@
         </div>
 
         <div class="topbar-right">
+          <button
+            id="theme-toggle"
+            class="theme-toggle"
+            type="button"
+            aria-label="切换到暗色模式"
+          >
+            <span class="theme-icon" aria-hidden="true">◐</span>
+            <span id="theme-label">LIGHT</span>
+          </button>
           <div class="system-pill">
             <span class="system-pulse"></span>
             <span>LOCAL VISION</span>
@@ -75,7 +84,7 @@
               <span class="score-label">BEST</span>
               <strong id="best-value">00</strong>
             </div>
-            <div class="score-divider"></div>
+            <div class="score-divider speed-divider"></div>
             <div class="score-block score-speed">
               <span class="score-label">VELOCITY</span>
               <strong id="speed-value">01.0×</strong>
@@ -187,7 +196,7 @@
         <span class="utility-separator">//</span>
         <span>APPLE M1 / LOCAL MODE</span>
         <span class="utility-separator">//</span>
-        <span>SPACE PAUSE · R RESET</span>
+        <span>SPACE PAUSE · R RESET · T THEME</span>
       </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>

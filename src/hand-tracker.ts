@@ -241,17 +241,33 @@ export function drawHandOverlay(
   }
   const offsetX = (rect.width - drawWidth) / 2;
   const offsetY = (rect.height - drawHeight) / 2;
+  const darkTheme =
+    document.documentElement.dataset.theme === "dark";
 
   for (const hand of hands) {
     const isControl = hand.id === controlHandId;
-    const guideColor = isControl ? "#e9009c" : "rgba(48, 76, 84, 0.46)";
-    const boneColor = isControl ? "#071a20" : "rgba(20, 54, 64, 0.55)";
+    const guideColor = isControl
+      ? darkTheme
+        ? "#ff38d9"
+        : "#e9009c"
+      : darkTheme
+        ? "rgba(222, 240, 236, 0.48)"
+        : "rgba(48, 76, 84, 0.46)";
+    const boneColor = isControl
+      ? darkTheme
+        ? "#fffdf5"
+        : "#071a20"
+      : darkTheme
+        ? "rgba(227, 238, 233, 0.55)"
+        : "rgba(20, 54, 64, 0.55)";
     const point = (index: number) => ({
       x: offsetX + (1 - hand.landmarks[index].x) * drawWidth,
       y: offsetY + hand.landmarks[index].y * drawHeight,
     });
 
-    context.strokeStyle = "rgba(255, 255, 255, 0.92)";
+    context.strokeStyle = darkTheme
+      ? "rgba(3, 10, 8, 0.9)"
+      : "rgba(255, 255, 255, 0.92)";
     context.lineWidth = isControl ? 5.5 : 3.8;
     context.lineCap = "round";
     for (const [start, end] of HAND_CONNECTIONS) {

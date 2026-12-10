@@ -5,7 +5,7 @@ import { fingerSteeringTarget } from "./finger-steering";
 import { SnakeGame } from "./game";
 import { GestureController } from "./gesture-controller";
 import { drawHandOverlay, HandTracker } from "./hand-tracker";
-import { GameRenderer } from "./renderer";
+import { GameRenderer, type ThemeName } from "./renderer";
 import type {
   Direction,
   GameEvent,
@@ -36,6 +36,8 @@ const app = element<HTMLElement>("#app");
 const gameCanvas = element<HTMLCanvasElement>("#game-canvas");
 const cameraVideo = element<HTMLVideoElement>("#camera-video");
 const handCanvas = element<HTMLCanvasElement>("#hand-canvas");
+const themeToggle = element<HTMLButtonElement>("#theme-toggle");
+const themeLabel = element<HTMLElement>("#theme-label");
 const startButton = element<HTMLButtonElement>("#start-button");
 const startButtonLabel = element<HTMLElement>("#start-button .button-label");
 const retryButton = element<HTMLButtonElement>("#retry-button");
@@ -89,6 +91,7 @@ let smoothedFps = 60;
 let fpsSampleStartedAt = performance.now();
 let fpsSampleFrames = 0;
 let bestScore = readBestScore();
+let theme: ThemeName = readTheme();
 
 function setState(nextState: AppState): void {
   state = nextState;
@@ -443,6 +446,32 @@ function readCameraOpacity(): number {
   }
 }
 
+function setTheme(nextTheme: ThemeName): void {
+  theme = nextTheme;
+  document.documentElement.dataset.theme = nextTheme;
+  themeLabel.textContent = nextTheme === "light" ? "LIGHT" : "DARK";
+  themeToggle.setAttribute(
+    "aria-label",
+    nextTheme === "light" ? "切换到暗色模式" : "切换到亮色模式",
+  );
+  renderer.setTheme(nextTheme);
+  try {
+    localStorage.setItem("gesture-snake-theme", nextTheme);
+  } catch {
+    // Local storage may be unavailable in private browsing.
+  }
+}
+
+function readTheme(): ThemeName {
+  try {
+    return localStorage.getItem("gesture-snake-theme") === "dark"
+      ? "dark"
+      : "light";
+  } catch {
+    return "light";
+  }
+}
+
 function formatScore(score: number): string {
   return String(score).padStart(2, "0");
 }
@@ -567,6 +596,9 @@ function wireEvents(): void {
   resumeButton.addEventListener("click", () => {
     resumeRoundWithKeyboard();
   });
+  themeToggle.addEventListener("click", () => {
+    setTheme(theme === "light" ? "dark" : "light");
+  });
   cameraOpacity.addEventListener("input", () => {
     setCameraOpacity(Number(cameraOpacity.value));
   });
@@ -630,6 +662,10 @@ function wireEvents(): void {
       event.preventDefault();
       resetToHome();
     }
+    if (event.key.toLowerCase() === "t") {
+      event.preventDefault();
+      setTheme(theme === "light" ? "dark" : "light");
+    }
   });
 
   window.addEventListener("keyup", (event) => {
@@ -648,6 +684,7 @@ function wireEvents(): void {
 
 bestValue.textContent = formatScore(bestScore);
 setCameraOpacity(readCameraOpacity());
+setTheme(theme);
 syncGameAspect();
 app.dataset.state = state;
 wireEvents();

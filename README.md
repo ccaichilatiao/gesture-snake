@@ -19,6 +19,8 @@ npm run dev
 
 在 Chrome 中打开终端显示的本地地址。首次启动手势追踪时需要允许摄像头权限；方向键可以随时作为备用控制。
 
+界面右上角可以切换 LIGHT / DARK 主题；户外默认使用亮色模式，主题选择会保存在本机。
+
 ```bash
 npm test
 npm run build
