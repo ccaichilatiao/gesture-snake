@@ -558,9 +558,6 @@ function updateLoop(timestamp: number): void {
       events = game.update(deltaMs, keyboardTarget());
     }
     handleGameEvents(events, timestamp);
-    if (state === "playing" && game.getSnapshot().reverseBlocked) {
-      playHintText.textContent = "不能直接反向 · 请从侧面绕过去";
-    }
   }
 
   if (state === "gameover") {

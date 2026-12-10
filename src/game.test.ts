@@ -25,16 +25,19 @@ describe("SnakeGame", () => {
     expect(game.getSnapshot().speed).toBeCloseTo(0.18);
   });
 
-  it("does not move directly backward when the pointer reverses", () => {
+  it("smoothly turns toward the new fingertip direction", () => {
     const game = new SnakeGame({ rng: () => 0.5 });
     game.start({ x: 0.8, y: 0.5 });
     advance(game, null, 240);
-    const beforeReverse = game.getSnapshot().trail.at(-1);
-    advance(game, { x: 0.2, y: 0.5 }, 400);
-    const afterReverse = game.getSnapshot().trail.at(-1);
+    const beforeTurn = game.getSnapshot().trail.at(-1);
+    advance(game, { x: 0.2, y: 0.5 }, 800);
+    const snapshot = game.getSnapshot();
+    const afterTurn = snapshot.trail.at(-1);
 
-    expect(afterReverse?.x).toBeGreaterThan(beforeReverse?.x ?? 1);
-    expect(game.getSnapshot().reverseBlocked).toBe(true);
+    expect(snapshot.gameOver).toBe(false);
+    expect(Math.abs((afterTurn?.y ?? 0.55) - (beforeTurn?.y ?? 0.55))).toBeGreaterThan(
+      0.05,
+    );
   });
 
   it("increases length and speed after eating", () => {

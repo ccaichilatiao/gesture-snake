@@ -22,8 +22,8 @@ interface SnakeGameOptions {
 }
 
 const JOYSTICK_DEAD_ZONE = 0.03;
-const MAX_TARGET_TURN = (100 * Math.PI) / 180;
 const MAX_TURN_RATE = 6.2;
+const TURN_COLLISION_GRACE_MS = 700;
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.max(minimum, Math.min(maximum, value));
@@ -62,7 +62,8 @@ export class SnakeGame {
   private score = 0;
   private speed: number;
   private headingAngle = 0;
-  private reverseBlocked = false;
+  private elapsedMs = 0;
+  private collisionGraceUntil = 0;
   private running = false;
   private gameOver = false;
 
@@ -92,7 +93,8 @@ export class SnakeGame {
     this.gameOver = false;
     this.running = true;
     this.headingAngle = this.directionAngle(target) ?? 0;
-    this.reverseBlocked = false;
+    this.elapsedMs = 0;
+    this.collisionGraceUntil = 0;
     this.seedTrail({ x: 0.5, y: 0.55 }, this.headingAngle);
     this.placeFood();
   }
@@ -116,7 +118,8 @@ export class SnakeGame {
     this.targetLength = this.initialLength;
     this.running = false;
     this.gameOver = false;
-    this.reverseBlocked = false;
+    this.elapsedMs = 0;
+    this.collisionGraceUntil = 0;
     this.placeFood();
   }
 
@@ -127,23 +130,23 @@ export class SnakeGame {
 
     const events: GameEvent[] = [];
     const deltaSeconds = clamp(deltaMs, 0, 50) / 1_000;
+    this.elapsedMs += deltaMs;
     const desiredAngle = this.directionAngle(target);
 
     if (desiredAngle !== null) {
       const desiredTurn = normalizeAngle(desiredAngle - this.headingAngle);
-      if (Math.abs(desiredTurn) <= MAX_TARGET_TURN) {
-        this.reverseBlocked = false;
-        const maximumTurnStep = MAX_TURN_RATE * deltaSeconds;
-        this.headingAngle += clamp(
-          desiredTurn,
-          -maximumTurnStep,
-          maximumTurnStep,
+      if (Math.abs(desiredTurn) > Math.PI * 0.62) {
+        this.collisionGraceUntil = Math.max(
+          this.collisionGraceUntil,
+          this.elapsedMs + TURN_COLLISION_GRACE_MS,
         );
-      } else {
-        this.reverseBlocked = true;
       }
-    } else {
-      this.reverseBlocked = false;
+      const maximumTurnStep = MAX_TURN_RATE * deltaSeconds;
+      this.headingAngle += clamp(
+        desiredTurn,
+        -maximumTurnStep,
+        maximumTurnStep,
+      );
     }
 
     const travel = this.speed * deltaSeconds;
@@ -166,7 +169,10 @@ export class SnakeGame {
       y: rawY,
     };
 
-    if (this.collidesWithTrail(nextHead)) {
+    if (
+      this.elapsedMs >= this.collisionGraceUntil &&
+      this.collidesWithTrail(nextHead)
+    ) {
       this.running = false;
       this.gameOver = true;
       events.push({ type: "game-over", score: this.score });
@@ -191,7 +197,6 @@ export class SnakeGame {
       gameOver: this.gameOver,
       targetLength: this.targetLength,
       speed: this.speed,
-      reverseBlocked: this.reverseBlocked,
     };
   }
 
