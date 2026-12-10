@@ -41,11 +41,8 @@ interface RenderPalette {
   snakeTail: string;
   snakeOutline: string;
   food: string;
-  background: [string, string, string];
-  glowCore: string;
-  glowMid: string;
+  background: string;
   grid: string;
-  vignette: string;
   orbit: string;
   orbitDot: string;
   label: string;
@@ -63,11 +60,8 @@ const LIGHT_PALETTE: RenderPalette = {
   snakeTail: "#007c9b",
   snakeOutline: "#083a42",
   food: "#ff8a2d",
-  background: ["#edf4f3", "#e2ecec", "#f4f7f4"],
-  glowCore: "rgba(0, 166, 188, 0.09)",
-  glowMid: "rgba(0, 113, 136, 0.035)",
+  background: "#edf3f2",
   grid: "rgba(21, 91, 105, 0.075)",
-  vignette: "rgba(199, 220, 221, 0.24)",
   orbit: "rgba(16, 100, 118, 0.11)",
   orbitDot: "rgba(18, 112, 127, 0.46)",
   label: "rgba(11, 57, 66, 0.58)",
@@ -85,11 +79,8 @@ const DARK_PALETTE: RenderPalette = {
   snakeTail: "#2edcf2",
   snakeOutline: "#020e12",
   food: "#ff9b3b",
-  background: ["#02070d", "#04121b", "#020a11"],
-  glowCore: "rgba(38, 223, 255, 0.1)",
-  glowMid: "rgba(20, 90, 120, 0.035)",
+  background: "#02080e",
   grid: "rgba(73, 220, 244, 0.055)",
-  vignette: "rgba(0, 0, 0, 0.44)",
   orbit: "rgba(55, 236, 255, 0.075)",
   orbitDot: "rgba(200, 255, 77, 0.48)",
   label: "rgba(214, 255, 226, 0.42)",
@@ -221,25 +212,7 @@ export class GameRenderer {
     const context = this.backgroundContext;
     context.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    const base = context.createLinearGradient(0, 0, this.width, this.height);
-    base.addColorStop(0, this.palette.background[0]);
-    base.addColorStop(0.58, this.palette.background[1]);
-    base.addColorStop(1, this.palette.background[2]);
-    context.fillStyle = base;
-    context.fillRect(0, 0, this.width, this.height);
-
-    const glow = context.createRadialGradient(
-      this.width * 0.78,
-      this.height * 0.35,
-      0,
-      this.width * 0.78,
-      this.height * 0.35,
-      this.width * 0.55,
-    );
-    glow.addColorStop(0, this.palette.glowCore);
-    glow.addColorStop(0.45, this.palette.glowMid);
-    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
-    context.fillStyle = glow;
+    context.fillStyle = this.palette.background;
     context.fillRect(0, 0, this.width, this.height);
 
     context.strokeStyle = this.palette.grid;
@@ -257,18 +230,6 @@ export class GameRenderer {
       context.stroke();
     }
 
-    const vignette = context.createRadialGradient(
-      this.width * 0.5,
-      this.height * 0.5,
-      this.height * 0.12,
-      this.width * 0.5,
-      this.height * 0.5,
-      this.width * 0.72,
-    );
-    vignette.addColorStop(0, "rgba(255, 255, 255, 0)");
-    vignette.addColorStop(1, this.palette.vignette);
-    context.fillStyle = vignette;
-    context.fillRect(0, 0, this.width, this.height);
   }
 
   private drawAmbientOrbit(now: number): void {

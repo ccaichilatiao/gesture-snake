@@ -5,6 +5,10 @@ import { fingerSteeringTarget } from "./finger-steering";
 import { SnakeGame } from "./game";
 import { GestureController } from "./gesture-controller";
 import { drawHandOverlay, HandTracker } from "./hand-tracker";
+import {
+  resolveSteeringInput,
+  type InputSource,
+} from "./input-router";
 import { GameRenderer, type ThemeName } from "./renderer";
 import type {
   Direction,
@@ -22,7 +26,7 @@ type AppState =
   | "paused"
   | "error";
 
-type InputMode = "gesture" | "keyboard";
+type InputMode = InputSource;
 
 function element<T extends HTMLElement>(selector: string): T {
   const found = document.querySelector<T>(selector);
@@ -540,25 +544,36 @@ function updateLoop(timestamp: number): void {
 
   if (state === "playing") {
     let events: GameEvent[] = [];
-    if (inputMode === "gesture") {
-      const tip = controlFingerTip();
-      let steeringTarget: Point | null = null;
-      if (tip && !latestGesture.overlap) {
-        steeringTarget = smoothFingerPoint(tip);
-        lastSteeringTarget = steeringTarget;
-        lastSteeringAt = timestamp;
-      } else if (
-        lastSteeringTarget &&
-        timestamp - lastSteeringAt <= 120
-      ) {
-        steeringTarget = lastSteeringTarget;
-      }
+    const keyboardSteering = keyboardTarget();
 
-      if (steeringTarget && timestamp >= steeringReadyAt) {
-        events = game.update(deltaMs, steeringTarget);
-      }
-    } else {
-      events = game.update(deltaMs, keyboardTarget());
+    const tip = controlFingerTip();
+    let gestureSteering: Point | null = null;
+    if (tip && !latestGesture.overlap) {
+      gestureSteering = smoothFingerPoint(tip);
+      lastSteeringTarget = gestureSteering;
+      lastSteeringAt = timestamp;
+    } else if (
+      inputMode === "gesture" &&
+      lastSteeringTarget &&
+      timestamp - lastSteeringAt <= 120
+    ) {
+      gestureSteering = lastSteeringTarget;
+    }
+
+    const resolved = resolveSteeringInput(
+      keyboardSteering,
+      gestureSteering,
+      inputMode,
+    );
+    inputMode = resolved.source;
+
+    if (resolved.source === "keyboard" && keyboardSteering) {
+      events = game.update(deltaMs, keyboardSteering);
+      playHintText.textContent = "键盘输入优先 · 松开方向键后恢复手势";
+    } else if (gestureSteering && timestamp >= steeringReadyAt) {
+      events = game.update(deltaMs, gestureSteering);
+    } else if (inputMode === "keyboard") {
+      events = game.update(deltaMs, null);
     }
     handleGameEvents(events, timestamp);
   }
@@ -641,6 +656,8 @@ function wireEvents(): void {
         state === "waiting"
       ) {
         beginRound("keyboard", targetForDirection(direction));
+      } else if (state === "playing") {
+        inputMode = "keyboard";
       }
       pressedDirections.add(direction);
       return;
