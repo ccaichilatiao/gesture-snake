@@ -17,6 +17,7 @@ interface SnakeGameOptions {
   collisionGracePoints?: number;
   aspectRatio?: number;
   foodRadius?: number;
+  headRadius?: number;
   rng?: () => number;
 }
 
@@ -50,6 +51,7 @@ export class SnakeGame {
   private readonly collisionGracePoints: number;
   private aspectRatio: number;
   private readonly foodRadius: number;
+  private readonly headRadius: number;
   private readonly rng: () => number;
 
   private trail: TrailPoint[] = [];
@@ -75,6 +77,7 @@ export class SnakeGame {
     this.collisionGracePoints = options.collisionGracePoints ?? 20;
     this.aspectRatio = options.aspectRatio ?? 1.5;
     this.foodRadius = options.foodRadius ?? 0.014;
+    this.headRadius = options.headRadius ?? 0.012;
     this.rng = options.rng ?? Math.random;
     this.targetLength = this.initialLength;
     this.speed = this.initialSpeed;
@@ -250,7 +253,10 @@ export class SnakeGame {
   }
 
   private checkFood(head: Point, events: GameEvent[]): GameEvent[] {
-    if (this.distance(head, this.food) > this.food.radius * 1.15) {
+    if (
+      this.distance(head, this.food) >
+      this.food.radius + this.headRadius
+    ) {
       return events;
     }
 

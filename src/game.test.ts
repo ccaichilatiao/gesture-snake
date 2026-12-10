@@ -53,18 +53,31 @@ describe("SnakeGame", () => {
     };
     game.start(target);
     const initialSpeed = game.getSnapshot().speed;
+    let eatingDistance = Infinity;
     for (
       let frame = 0;
       frame < 240 && game.getSnapshot().score === 0;
       frame += 1
     ) {
-      game.update(16, target);
+      const foodBeforeUpdate = game.getSnapshot().food;
+      const events = game.update(16, target);
+      if (events.some((event) => event.type === "eat")) {
+        const head = game.getSnapshot().trail.at(-1);
+        if (head) {
+          eatingDistance = Math.hypot(
+            (head.x - foodBeforeUpdate.x) * 1.5,
+            head.y - foodBeforeUpdate.y,
+          );
+        }
+      }
     }
 
     const snapshot = game.getSnapshot();
     expect(snapshot.score).toBe(1);
     expect(snapshot.targetLength).toBeGreaterThan(0.32);
     expect(snapshot.speed).toBeGreaterThan(initialSpeed);
+    expect(eatingDistance).toBeGreaterThan(0.014);
+    expect(eatingDistance).toBeLessThanOrEqual(0.027);
   });
 
   it("pauses and resumes without moving while paused", () => {
