@@ -186,8 +186,8 @@ function smoothFingerPoint(point: Point): Point {
   }
 
   smoothedFinger = {
-    x: smoothedFinger.x + (point.x - smoothedFinger.x) * 0.72,
-    y: smoothedFinger.y + (point.y - smoothedFinger.y) * 0.72,
+    x: smoothedFinger.x + (point.x - smoothedFinger.x) * 0.82,
+    y: smoothedFinger.y + (point.y - smoothedFinger.y) * 0.82,
   };
   return smoothedFinger;
 }
@@ -249,7 +249,7 @@ function beginRound(mode: InputMode, startTarget?: Point | null): void {
   void audio.unlock().then(() => audio.start());
   showToast(
     mode === "gesture"
-      ? "食指控制已连接 · 自动巡航"
+      ? "食指尖控制已连接 · 自动巡航"
       : "键盘控制已接管",
   );
 }
@@ -262,10 +262,10 @@ function pauseRound(reason: "gesture" | "manual"): void {
   game.pause();
   setState("paused");
   pauseTitle.textContent =
-    reason === "gesture" ? "回到控制圈" : "游戏已暂停";
+    reason === "gesture" ? "重新连接手势" : "游戏已暂停";
   pauseCopy.textContent =
     reason === "gesture"
-      ? "把食指尖重新放回摄像头中央，稳定停留一秒后继续。也可以按方向键接管。"
+      ? "让一只手重新进入摄像头画面，稳定停留一秒后继续。也可以按方向键接管。"
       : "按空格继续，或点击下方按钮切换到键盘控制。";
   pauseOverlay.hidden = false;
   audio.pause();
@@ -355,7 +355,7 @@ function updateGestureUi(frame: GestureFrame, now: number): void {
   worldGuide.dataset.phase = frame.phase;
   lockMeterFill.style.transform = `scaleX(${frame.progress})`;
 
-  let hint = "将手掌停在中央圆圈内";
+  let hint = "将手掌伸入画面任意位置";
   if (!trackerReady) {
     hint = "启动手势追踪，或直接按方向键";
   } else if (frame.overlap) {
@@ -365,7 +365,7 @@ function updateGestureUi(frame: GestureFrame, now: number): void {
   } else if (frame.phase === "locking") {
     hint = `保持手掌 · ${Math.round(frame.progress * 100)}%`;
   } else if (frame.phase === "active") {
-    hint = "转动食指选择方向 · 蛇自动前进";
+    hint = "移动食指尖选择方向 · 蛇自动前进";
   } else if (frame.phase === "suspended") {
     hint = "手部暂时丢失 · 蛇会停在当前位置";
   } else if (frame.phase === "relock") {
@@ -546,7 +546,9 @@ function updateLoop(timestamp: number): void {
     const sampleFps =
       (fpsSampleFrames * 1_000) / (timestamp - fpsSampleStartedAt);
     smoothedFps = smoothedFps * 0.45 + sampleFps * 0.55;
-    fpsLabel.textContent = `RENDER ${Math.round(smoothedFps)} FPS`;
+    fpsLabel.textContent = `RENDER ${Math.round(smoothedFps)} · HAND ${Math.round(
+      handTracker.getFps(),
+    )} FPS`;
     fpsSampleFrames = 0;
     fpsSampleStartedAt = timestamp;
   }

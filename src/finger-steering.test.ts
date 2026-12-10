@@ -2,23 +2,16 @@ import { describe, expect, it } from "vitest";
 import { fingerSteeringTarget } from "./finger-steering";
 import type { TrackedHand } from "./types";
 
-function pointingHand(
-  mirroredDirection: { x: number; y: number },
-): TrackedHand {
+function handWithTip(x: number, y: number): TrackedHand {
   const landmarks = Array.from({ length: 21 }, () => ({
     x: 0.5,
     y: 0.5,
     z: 0,
   }));
-  landmarks[5] = { x: 0.5, y: 0.5, z: 0 };
-  landmarks[8] = {
-    x: 0.5 - mirroredDirection.x * 0.1,
-    y: 0.5 + mirroredDirection.y * 0.1,
-    z: 0,
-  };
+  landmarks[8] = { x, y, z: 0 };
   return {
     id: 1,
-    palm: { x: 0.5, y: 0.5 },
+    palm: { x, y },
     confidence: 0.9,
     handedness: "Unknown",
     landmarks,
@@ -26,19 +19,17 @@ function pointingHand(
 }
 
 describe("fingerSteeringTarget", () => {
-  it.each([
-    ["up", { x: 0, y: -1 }],
-    ["down", { x: 0, y: 1 }],
-    ["left", { x: -1, y: 0 }],
-    ["right", { x: 1, y: 0 }],
-  ])("maps an index finger pointing %s", (_label, direction) => {
-    const target = fingerSteeringTarget(pointingHand(direction));
+  it("mirrors the horizontal fingertip position", () => {
+    expect(fingerSteeringTarget(handWithTip(0.2, 0.4))).toEqual({
+      x: 0.8,
+      y: 0.4,
+    });
+  });
 
-    expect(Math.sign((target?.x ?? 0.5) - 0.5)).toBe(
-      Math.sign(direction.x),
-    );
-    expect(Math.sign((target?.y ?? 0.5) - 0.5)).toBe(
-      Math.sign(direction.y),
-    );
+  it("uses fingertip movement rather than finger orientation", () => {
+    const hand = handWithTip(0.75, 0.25);
+    hand.landmarks[5] = { x: 0.9, y: 0.9, z: 0 };
+
+    expect(fingerSteeringTarget(hand)).toEqual({ x: 0.25, y: 0.25 });
   });
 });

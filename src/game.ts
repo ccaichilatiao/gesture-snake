@@ -20,9 +20,9 @@ interface SnakeGameOptions {
   rng?: () => number;
 }
 
-const JOYSTICK_DEAD_ZONE = 0.045;
+const JOYSTICK_DEAD_ZONE = 0.03;
 const MAX_TARGET_TURN = (100 * Math.PI) / 180;
-const MAX_TURN_RATE = 4.2;
+const MAX_TURN_RATE = 6.2;
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.max(minimum, Math.min(maximum, value));

@@ -115,6 +115,9 @@ export class HandTracker {
   private latest: TrackedHand[] = [];
   private busy = false;
   private lastSentAt = 0;
+  private resultCount = 0;
+  private fpsWindowStartedAt = performance.now();
+  private trackingFps = 0;
 
   async initialize(): Promise<void> {
     if (this.hands) {
@@ -159,6 +162,10 @@ export class HandTracker {
     return this.latest;
   }
 
+  getFps(): number {
+    return this.trackingFps;
+  }
+
   reset(): void {
     this.assigner.reset();
     this.latest = [];
@@ -172,6 +179,13 @@ export class HandTracker {
 
   private handleResults(results: Results): void {
     const timestamp = performance.now();
+    this.resultCount += 1;
+    const elapsed = timestamp - this.fpsWindowStartedAt;
+    if (elapsed >= 1_000) {
+      this.trackingFps = (this.resultCount * 1_000) / elapsed;
+      this.resultCount = 0;
+      this.fpsWindowStartedAt = timestamp;
+    }
     const observations = results.multiHandLandmarks.map(
       (landmarks, index) => ({
         palm: palmCenter(landmarks),
