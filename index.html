@@ -8,9 +8,9 @@
     />
     <meta
       name="description"
-      content="使用摄像头手势控制的户外互动贪吃蛇"
+      content="使用摄像头手势控制的科技风互动贪吃蛇"
     />
-    <title>手势贪吃蛇</title>
+    <title>GESTURE // SNAKE</title>
   </head>
   <body>
     <main id="app" class="app" data-state="attract">
@@ -27,63 +27,103 @@
         class="hand-canvas"
         aria-hidden="true"
       ></canvas>
+
+      <div class="tech-field" aria-hidden="true">
+        <span class="tech-line tech-line-a"></span>
+        <span class="tech-line tech-line-b"></span>
+        <span class="tech-orbit tech-orbit-a"></span>
+        <span class="tech-orbit tech-orbit-b"></span>
+        <span class="scan-beam"></span>
+      </div>
+
       <div class="ambient-layer" aria-hidden="true"></div>
+
       <div class="world-guide" id="world-guide" aria-hidden="true">
         <span class="guide-corner guide-top-left"></span>
         <span class="guide-corner guide-top-right"></span>
         <span class="guide-corner guide-bottom-left"></span>
         <span class="guide-corner guide-bottom-right"></span>
+        <span class="guide-coord guide-coord-top">CAM_01 / ACTIVE FIELD</span>
+        <span class="guide-coord guide-coord-bottom">X 0.000 — Y 0.000</span>
       </div>
 
       <header class="topbar">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <span></span><span></span><span></span>
+          <span class="brand-glyph" aria-hidden="true">
+            <i>G</i><b>/</b><i>S</i>
           </span>
-          <div>
-            <p class="brand-name">GESTURE SNAKE</p>
-            <p class="brand-edition">手势互动实验室</p>
+          <div class="brand-copy">
+            <p class="brand-name">GESTURE // SNAKE</p>
+            <p class="brand-edition">COMPUTER VISION PLAYGROUND</p>
           </div>
         </div>
 
-        <div class="scoreboard" aria-live="polite">
-          <div class="score-block score-current">
-            <span class="score-label">SCORE</span>
-            <strong id="score-value">00</strong>
+        <div class="topbar-right">
+          <div class="system-pill">
+            <span class="system-pulse"></span>
+            <span>LOCAL VISION</span>
+            <b id="camera-dot" class="system-state">STANDBY</b>
           </div>
-          <div class="score-divider"></div>
-          <div class="score-block">
-            <span class="score-label">BEST</span>
-            <strong id="best-value">00</strong>
+          <div class="scoreboard" aria-live="polite">
+            <div class="score-block score-current">
+              <span class="score-label">SCORE</span>
+              <strong id="score-value">00</strong>
+            </div>
+            <div class="score-divider"></div>
+            <div class="score-block">
+              <span class="score-label">BEST</span>
+              <strong id="best-value">00</strong>
+            </div>
+            <div class="score-divider"></div>
+            <div class="score-block score-speed">
+              <span class="score-label">VELOCITY</span>
+              <strong id="speed-value">01.0×</strong>
+            </div>
           </div>
         </div>
       </header>
 
       <section class="hero" id="hero-panel">
-        <p class="eyebrow"><span></span> 无需手柄 · 只手开玩</p>
+        <div class="hero-index">
+          <span>01</span>
+          <i></i>
+          <span>GESTURE INTERFACE</span>
+        </div>
         <h1>
-          挥动你的手，
-          <span>让能量蛇开吃。</span>
+          <span class="hero-word">GESTURE</span>
+          <span class="hero-word hero-word-accent">SNAKE<span class="cursor">_</span></span>
         </h1>
+        <p class="hero-cn">用食指尖，驱动你的能量轨迹</p>
         <p class="hero-copy">
-          将一只手伸到摄像头前并锁定。移动食指尖选择方向，蛇会自己前进；方向不能瞬间反过来，也不能穿出屏幕边界。吃到奖励后蛇会变长并加速。
+          摄像头捕捉指尖方向，蛇会持续前进。方向变化会平滑跟随；吃到奖励后速度提升，撞到屏幕边界或自己时结束。
         </p>
         <div class="hero-actions">
           <button id="start-button" class="primary-button" type="button">
-            <span class="button-icon" aria-hidden="true">↗</span>
-            启动手势追踪
+            <span class="button-index">01</span>
+            <span class="button-label">启动手势追踪</span>
+            <span class="button-arrow" aria-hidden="true">↗</span>
           </button>
-          <p class="keyboard-note">食指尖转向 · 自动巡航 · 方向键可用</p>
+          <span class="keyboard-note">ARROW KEYS / EMERGENCY INPUT</span>
+        </div>
+        <div class="hero-telemetry">
+          <span><b>INPUT</b> INDEX FINGER</span>
+          <span><b>MODE</b> SINGLE HAND</span>
+          <span><b>PRIVACY</b> ON-DEVICE</span>
         </div>
       </section>
 
-      <aside class="camera-card" id="camera-card" aria-label="手部追踪画面">
+      <aside class="camera-card" id="camera-card" aria-label="手部追踪状态">
         <div class="camera-heading">
           <span class="camera-title">
-            <i class="status-dot" id="camera-dot"></i>
-            手势追踪
+            <i class="status-dot"></i>
+            OPTICAL INPUT
           </span>
           <span class="camera-badge" id="hand-count">0 HANDS</span>
+        </div>
+
+        <div class="signal-line">
+          <span>TRACKING SIGNAL</span>
+          <b id="tracking-status">摄像头未启动</b>
         </div>
 
         <div class="lock-meter" aria-hidden="true">
@@ -91,58 +131,43 @@
         </div>
 
         <div class="camera-footer">
-          <p id="tracking-status">摄像头未启动</p>
-          <span class="privacy-note">仅本地处理 · 不保存 · 不上传</span>
+          <label class="opacity-control" for="camera-opacity">
+            <span>PORTRAIT OPACITY</span>
+            <output id="camera-opacity-value" for="camera-opacity">35%</output>
+            <input
+              id="camera-opacity"
+              type="range"
+              min="0"
+              max="85"
+              step="5"
+              value="35"
+            />
+          </label>
+          <span class="privacy-note">LOCAL PROCESSING · NO RECORDING · NO UPLOAD</span>
         </div>
-
-        <label class="opacity-control" for="camera-opacity">
-          <span>人像透明度</span>
-          <output id="camera-opacity-value" for="camera-opacity">35%</output>
-          <input
-            id="camera-opacity"
-            type="range"
-            min="0"
-            max="85"
-            step="5"
-            value="35"
-          />
-        </label>
       </aside>
 
       <div class="play-hint" id="play-hint" aria-live="polite">
-        <span class="hint-icon">✦</span>
+        <span class="hint-index">SYS.01</span>
         <span id="play-hint-text">将手掌伸入画面任意位置</span>
+        <i></i>
       </div>
 
       <div class="overlay" id="pause-overlay" hidden>
         <div class="overlay-card">
-          <p class="eyebrow"><span></span> 能量暂停</p>
+          <span class="panel-code">SIGNAL / LOST</span>
           <h2 id="pause-title">重新连接手势</h2>
           <p id="pause-copy">
             让一只手重新进入摄像头画面，稳定停留一秒后继续。
           </p>
           <button id="resume-button" class="secondary-button" type="button">
-            用键盘继续
+            切换到键盘控制
           </button>
-        </div>
-      </div>
-
-      <div class="overlay game-over-overlay" id="game-over-overlay" hidden>
-        <div class="overlay-card result-card">
-          <p class="eyebrow"><span></span> 本轮能量记录</p>
-          <p class="result-label">最终得分</p>
-          <strong class="result-score" id="final-score">00</strong>
-          <p class="result-best" id="result-message">再来一次，冲过自己的纪录。</p>
-          <button id="play-again-button" class="primary-button" type="button">
-            再玩一局
-          </button>
-          <p class="countdown-copy">
-            <span id="countdown-value">10</span> 秒后回到招揽演示
-          </p>
         </div>
       </div>
 
       <div class="error-banner" id="error-banner" hidden role="alert">
+        <span class="error-code">CAM / ERROR</span>
         <div>
           <strong>需要摄像头权限</strong>
           <p id="error-copy">
@@ -150,18 +175,18 @@
           </p>
         </div>
         <button id="retry-button" class="retry-button" type="button">
-          重试
+          RETRY
         </button>
       </div>
 
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
       <footer class="utility-bar">
-        <span id="fps-label">RENDER -- FPS</span>
-        <span class="utility-separator">/</span>
-        <span>M1 LOCAL MODE</span>
-        <span class="utility-separator">/</span>
-        <span>SPACE 暂停 · R 重开</span>
+        <span id="fps-label">RENDER -- · HAND -- FPS</span>
+        <span class="utility-separator">//</span>
+        <span>APPLE M1 / LOCAL MODE</span>
+        <span class="utility-separator">//</span>
+        <span>SPACE PAUSE · R RESET</span>
       </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>

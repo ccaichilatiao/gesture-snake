@@ -33,9 +33,9 @@ interface RenderOptions {
   deltaMs: number;
 }
 
-const SNAKE_HEAD = "#d5ff58";
-const SNAKE_MID = "#75f5bd";
-const SNAKE_TAIL = "#4ee7e5";
+const SNAKE_HEAD = "#dcff55";
+const SNAKE_MID = "#54f0be";
+const SNAKE_TAIL = "#2edcf2";
 const FOOD = "#ffae42";
 
 export class GameRenderer {
@@ -153,9 +153,9 @@ export class GameRenderer {
     context.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
     const base = context.createLinearGradient(0, 0, this.width, this.height);
-    base.addColorStop(0, "#06110f");
-    base.addColorStop(0.58, "#091916");
-    base.addColorStop(1, "#07100f");
+    base.addColorStop(0, "#02070d");
+    base.addColorStop(0.58, "#04121b");
+    base.addColorStop(1, "#020a11");
     context.fillStyle = base;
     context.fillRect(0, 0, this.width, this.height);
 
@@ -167,13 +167,13 @@ export class GameRenderer {
       this.height * 0.35,
       this.width * 0.55,
     );
-    glow.addColorStop(0, "rgba(110, 255, 192, 0.09)");
-    glow.addColorStop(0.45, "rgba(36, 120, 100, 0.035)");
+    glow.addColorStop(0, "rgba(38, 223, 255, 0.1)");
+    glow.addColorStop(0.45, "rgba(20, 90, 120, 0.035)");
     glow.addColorStop(1, "rgba(0, 0, 0, 0)");
     context.fillStyle = glow;
     context.fillRect(0, 0, this.width, this.height);
 
-    context.strokeStyle = "rgba(159, 229, 207, 0.035)";
+    context.strokeStyle = "rgba(73, 220, 244, 0.035)";
     context.lineWidth = 1;
     for (let x = 0; x < this.width; x += 54) {
       context.beginPath();
@@ -208,7 +208,7 @@ export class GameRenderer {
     const centerY = this.height * 0.45;
 
     context.save();
-    context.strokeStyle = "rgba(105, 238, 202, 0.08)";
+    context.strokeStyle = "rgba(55, 236, 255, 0.075)";
     context.lineWidth = 1;
     for (let index = 0; index < 3; index += 1) {
       context.beginPath();
@@ -274,7 +274,7 @@ export class GameRenderer {
     context.fillStyle = "#d6ffe2";
     context.font = '600 11px "Avenir Next", sans-serif';
     context.fillText(
-      "LIVE MOTION PREVIEW",
+      "NEURAL PATH / LIVE",
       this.width * 0.58,
       this.height * 0.79,
     );
@@ -300,18 +300,18 @@ export class GameRenderer {
   ): void {
     const context = this.context;
     context.save();
-    context.shadowColor = "rgba(94, 248, 192, 0.13)";
+    context.shadowColor = "rgba(55, 236, 255, 0.12)";
     context.shadowBlur = 36;
-    context.fillStyle = "rgba(4, 17, 14, 0.78)";
+    context.fillStyle = "rgba(2, 10, 18, 0.76)";
     context.beginPath();
     context.roundRect(board.x, board.y, board.width, board.height, 24);
     context.fill();
     context.shadowBlur = 0;
-    context.strokeStyle = "rgba(119, 238, 202, 0.2)";
+    context.strokeStyle = "rgba(55, 236, 255, 0.22)";
     context.lineWidth = 1.2;
     context.stroke();
 
-    context.strokeStyle = "rgba(120, 205, 184, 0.035)";
+    context.strokeStyle = "rgba(55, 220, 245, 0.035)";
     context.lineWidth = 1;
     for (let column = 1; column < 24; column += 1) {
       const x = board.x + column * board.unit;

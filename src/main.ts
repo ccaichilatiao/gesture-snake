@@ -20,7 +20,6 @@ type AppState =
   | "waiting"
   | "playing"
   | "paused"
-  | "gameover"
   | "error";
 
 type InputMode = "gesture" | "keyboard";
@@ -38,13 +37,12 @@ const gameCanvas = element<HTMLCanvasElement>("#game-canvas");
 const cameraVideo = element<HTMLVideoElement>("#camera-video");
 const handCanvas = element<HTMLCanvasElement>("#hand-canvas");
 const startButton = element<HTMLButtonElement>("#start-button");
+const startButtonLabel = element<HTMLElement>("#start-button .button-label");
 const retryButton = element<HTMLButtonElement>("#retry-button");
 const resumeButton = element<HTMLButtonElement>("#resume-button");
-const playAgainButton = element<HTMLButtonElement>("#play-again-button");
 const scoreValue = element<HTMLElement>("#score-value");
 const bestValue = element<HTMLElement>("#best-value");
-const finalScore = element<HTMLElement>("#final-score");
-const resultMessage = element<HTMLElement>("#result-message");
+const speedValue = element<HTMLElement>("#speed-value");
 const trackingStatus = element<HTMLElement>("#tracking-status");
 const handCount = element<HTMLElement>("#hand-count");
 const cameraDot = element<HTMLElement>("#camera-dot");
@@ -56,8 +54,6 @@ const playHintText = element<HTMLElement>("#play-hint-text");
 const pauseOverlay = element<HTMLElement>("#pause-overlay");
 const pauseTitle = element<HTMLElement>("#pause-title");
 const pauseCopy = element<HTMLElement>("#pause-copy");
-const gameOverOverlay = element<HTMLElement>("#game-over-overlay");
-const countdownValue = element<HTMLElement>("#countdown-value");
 const errorBanner = element<HTMLElement>("#error-banner");
 const errorCopy = element<HTMLElement>("#error-copy");
 const toast = element<HTMLElement>("#toast");
@@ -88,14 +84,11 @@ let lastSteeringAt = 0;
 let trackingInterrupted = false;
 let steeringReadyAt = 0;
 const pressedDirections = new Set<Direction>();
-let gameOverDeadline = 0;
 let toastTimer = 0;
 let smoothedFps = 60;
 let fpsSampleStartedAt = performance.now();
 let fpsSampleFrames = 0;
 let bestScore = readBestScore();
-
-const GAME_OVER_DURATION_MS = 10_000;
 
 function setState(nextState: AppState): void {
   state = nextState;
@@ -104,13 +97,14 @@ function setState(nextState: AppState): void {
 
 async function startTracking(): Promise<void> {
   if (trackerReady) {
+    gestureController.reset();
     setState("waiting");
     return;
   }
 
   setState("loading");
   startButton.disabled = true;
-  startButton.textContent = "正在唤醒摄像头…";
+  startButtonLabel.textContent = "正在唤醒视觉引擎";
   trackingStatus.textContent = "正在请求摄像头权限";
   errorBanner.hidden = true;
 
@@ -121,15 +115,17 @@ async function startTracking(): Promise<void> {
     trackerReady = true;
     app.dataset.cameraReady = "true";
     cameraDot.classList.add("is-live");
-    startButton.textContent = "手势追踪已就绪";
-    trackingStatus.textContent = "将一只手伸入画面中央";
-    setState("waiting");
+    cameraDot.textContent = "LIVE";
+    startButton.disabled = false;
+    startButtonLabel.textContent = "开始游戏";
+    trackingStatus.textContent = "视觉引擎就绪 · 等待开始";
+    setState("attract");
   } catch (error) {
     console.error(error);
     cameraService.stop();
     await handTracker.close().catch(() => undefined);
     startButton.disabled = false;
-    startButton.textContent = "再次启动手势追踪";
+    startButtonLabel.textContent = "再次启动手势追踪";
     showCameraError(error);
     setState("error");
   }
@@ -159,6 +155,8 @@ function showCameraError(error: unknown): void {
   errorBanner.hidden = false;
   trackingStatus.textContent = "摄像头未就绪";
   app.dataset.cameraReady = "false";
+  cameraDot.classList.remove("is-live");
+  cameraDot.textContent = "ERROR";
 }
 
 function fingerTip(hand: TrackedHand | undefined): Point | null {
@@ -251,7 +249,6 @@ function beginRound(mode: InputMode, startTarget?: Point | null): void {
   lastSteeringAt = 0;
   pauseReason = null;
   pauseOverlay.hidden = true;
-  gameOverOverlay.hidden = true;
   errorBanner.hidden = true;
   setState("playing");
   void audio.unlock().then(() => audio.start());
@@ -296,22 +293,16 @@ function resumeRoundWithKeyboard(): void {
 }
 
 function finishRound(event: Extract<GameEvent, { type: "game-over" }>): void {
-  if (state === "gameover") {
+  if (state !== "playing") {
     return;
   }
-  setState("gameover");
-  gameOverDeadline = performance.now() + GAME_OVER_DURATION_MS;
-  gameOverOverlay.hidden = false;
-  finalScore.textContent = formatScore(event.score);
   updateBestScore(event.score);
-  resultMessage.textContent =
-    event.score > 0
-      ? "能量已记录。再试一次，让蛇更长。"
-      : "先把一只手放到画面中央，再用食指尖选择转向。";
   audio.gameOver();
+  showToast(`本局结束 · 得分 ${formatScore(event.score)} · 返回首页`);
+  resetToHome();
 }
 
-function resetToWaiting(): void {
+function resetToHome(): void {
   game.reset();
   gestureController.reset();
   smoothedFinger = null;
@@ -319,33 +310,15 @@ function resetToWaiting(): void {
   lastSteeringAt = 0;
   trackingInterrupted = false;
   steeringReadyAt = 0;
-  gameOverOverlay.hidden = false;
   pauseOverlay.hidden = true;
   pauseReason = null;
   inputMode = "gesture";
-
-  if (trackerReady) {
-    setState("waiting");
-    gameOverOverlay.hidden = true;
-  } else {
-    setState("attract");
-    gameOverOverlay.hidden = true;
-  }
-}
-
-function playAgain(): void {
-  gameOverOverlay.hidden = true;
-  if (inputMode === "gesture" && latestGesture.phase === "active") {
-    beginRound("gesture", controlFingerTip() ?? undefined);
-    return;
-  }
-  gestureController.reset();
-  game.reset();
-  if (trackerReady) {
-    setState("waiting");
-  } else {
-    beginRound("keyboard");
-  }
+  pressedDirections.clear();
+  startButton.disabled = false;
+  startButtonLabel.textContent = trackerReady
+    ? "开始游戏"
+    : "启动手势追踪";
+  setState("attract");
 }
 
 function handleGameEvents(events: GameEvent[], now: number): void {
@@ -412,6 +385,7 @@ function updateGestureUi(frame: GestureFrame, now: number): void {
 
 function updateScore(): void {
   const snapshot = game.getSnapshot();
+  speedValue.textContent = `${(snapshot.speed / 0.18).toFixed(1)}×`;
   if (snapshot.score === lastRenderedScore) {
     return;
   }
@@ -560,14 +534,6 @@ function updateLoop(timestamp: number): void {
     handleGameEvents(events, timestamp);
   }
 
-  if (state === "gameover") {
-    const remaining = Math.max(0, gameOverDeadline - timestamp);
-    countdownValue.textContent = String(Math.ceil(remaining / 1_000));
-    if (remaining <= 0) {
-      resetToWaiting();
-    }
-  }
-
   updateScore();
   renderer.render(game.getSnapshot(), {
     state,
@@ -601,7 +567,6 @@ function wireEvents(): void {
   resumeButton.addEventListener("click", () => {
     resumeRoundWithKeyboard();
   });
-  playAgainButton.addEventListener("click", playAgain);
   cameraOpacity.addEventListener("input", () => {
     setCameraOpacity(Number(cameraOpacity.value));
   });
@@ -641,8 +606,7 @@ function wireEvents(): void {
       } else if (
         state === "attract" ||
         state === "error" ||
-        state === "waiting" ||
-        state === "gameover"
+        state === "waiting"
       ) {
         beginRound("keyboard", targetForDirection(direction));
       }
@@ -656,7 +620,7 @@ function wireEvents(): void {
         pauseRound("manual");
       } else if (state === "paused") {
         resumeRoundWithKeyboard();
-      } else if (state === "waiting" || state === "gameover") {
+      } else if (state === "waiting" || state === "attract") {
         inputMode = "keyboard";
         beginRound("keyboard");
       }
@@ -664,7 +628,7 @@ function wireEvents(): void {
 
     if (event.key.toLowerCase() === "r") {
       event.preventDefault();
-      resetToWaiting();
+      resetToHome();
     }
   });
 
