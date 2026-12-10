@@ -2,7 +2,7 @@ import "./style.css";
 import { AudioFeedback } from "./audio";
 import { CameraService } from "./camera";
 import { fingerSteeringTarget } from "./finger-steering";
-import { SnakeGame } from "./game";
+import { DEFAULT_INITIAL_SPEED, SnakeGame } from "./game";
 import { GestureController } from "./gesture-controller";
 import { drawHandOverlay, HandTracker } from "./hand-tracker";
 import {
@@ -392,7 +392,9 @@ function updateGestureUi(frame: GestureFrame, now: number): void {
 
 function updateScore(): void {
   const snapshot = game.getSnapshot();
-  speedValue.textContent = `${(snapshot.speed / 0.18).toFixed(1)}×`;
+  speedValue.textContent = `${(
+    snapshot.speed / DEFAULT_INITIAL_SPEED
+  ).toFixed(1)}×`;
   if (snapshot.score === lastRenderedScore) {
     return;
   }

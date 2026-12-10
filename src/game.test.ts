@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SnakeGame } from "./game";
+import { DEFAULT_INITIAL_SPEED, SnakeGame } from "./game";
 
 function advance(
   game: SnakeGame,
@@ -22,7 +22,7 @@ describe("SnakeGame", () => {
 
     expect(before).toMatchObject({ x: 0.5, y: 0.55 });
     expect(after?.x).toBeGreaterThan(before?.x ?? 1);
-    expect(game.getSnapshot().speed).toBeCloseTo(0.18);
+    expect(game.getSnapshot().speed).toBeCloseTo(DEFAULT_INITIAL_SPEED);
   });
 
   it("smoothly turns toward the new fingertip direction", () => {
