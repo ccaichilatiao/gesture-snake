@@ -21,7 +21,7 @@ interface SnakeGameOptions {
   rng?: () => number;
 }
 
-export const DEFAULT_INITIAL_SPEED = 0.22;
+export const DEFAULT_INITIAL_SPEED = 0.44;
 
 const JOYSTICK_DEAD_ZONE = 0.03;
 const MAX_TURN_RATE = 6.2;
@@ -74,8 +74,8 @@ export class SnakeGame {
     this.lengthPerFood = options.lengthPerFood ?? 0.06;
     this.maximumLength = options.maximumLength ?? 0.86;
     this.initialSpeed = options.initialSpeed ?? DEFAULT_INITIAL_SPEED;
-    this.speedPerFood = options.speedPerFood ?? 0.012;
-    this.maximumSpeed = options.maximumSpeed ?? 0.34;
+    this.speedPerFood = options.speedPerFood ?? 0.024;
+    this.maximumSpeed = options.maximumSpeed ?? 0.68;
     this.collisionDistance = options.collisionDistance ?? 0.018;
     this.collisionGracePoints = options.collisionGracePoints ?? 20;
     this.aspectRatio = options.aspectRatio ?? 1.5;
